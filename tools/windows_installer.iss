@@ -29,6 +29,17 @@ AppId={{7B0B5C0D-BEEF-4A11-AA51-C0DE00000001}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Rewind
+; Real, verifiable metadata. An installer with no publisher URL and no
+; version resource looks anonymous, which is one of the inputs AV
+; heuristics score on (the durable fix is Authenticode signing — see the
+; AV-false-positive note in CLAUDE.md's Windows packaging gotchas).
+AppPublisherURL=https://github.com/abdelaziz-mahdy/rewind
+AppSupportURL=https://github.com/abdelaziz-mahdy/rewind/issues
+AppUpdatesURL=https://github.com/abdelaziz-mahdy/rewind/releases
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName={#AppName}
+VersionInfoDescription={#AppName} installer
+UninstallDisplayIcon={app}\{#AppExe}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes

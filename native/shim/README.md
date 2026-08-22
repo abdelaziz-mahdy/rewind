@@ -344,6 +344,13 @@ is likewise injection-free. This is a deliberate scope decision, not an
 oversight — the task brief that produced this file offered `game_capture` as
 an option, and it was rejected on compliance grounds.
 
+Because nothing ever creates a `game_capture` source,
+`tools/bundle_obs_windows.ps1` prunes its injection toolchain
+(`graphics-hook32/64.dll`, `inject-helper*.exe`, `get-graphics-offsets*.exe`)
+from the shipped `data/obs-plugins/win-capture/` — unused, and the main
+reason Defender's ML heuristics quarantined the unsigned installer (see
+CLAUDE.md's Windows packaging gotchas).
+
 ### Why not `CoreAudio_AAC`
 
 `coreaudio-encoder` (the plugin providing the `CoreAudio_AAC` encoder id
