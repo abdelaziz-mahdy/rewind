@@ -206,8 +206,25 @@ rewind/
 - **`tools/probe_load_windows.ps1` names the module the loader chokes on.**
   Static analysis of imports cannot see a loader disagreement; the probe
   LoadLibraryEx's every DLL in a bundle and prints the Win32 error per file.
-  `dartjni.dll` (wants a JRE) and `graphics-hook32.dll` (OBS' 32-bit hook)
-  always fail there and are expected.
+  `dartjni.dll` (wants a JRE) always fails there and is expected.
+  (`graphics-hook32.dll` used to be the other expected failure; the bundle
+  script now prunes it — next bullet.)
+- **Defender's ML flags the unsigned installer as
+  `Program:Win32/Contebrew.A!ml`** (verified on a user machine, 2026-08-23 —
+  the `!ml` suffix means a machine-learning heuristic, not a signature
+  match). Three inputs stack: no Authenticode signature anywhere, an
+  anonymous installer, and OBS's game-capture injection toolchain
+  (`graphics-hook32/64.dll`, `inject-helper*.exe`,
+  `get-graphics-offsets*.exe`) shipping inside `data\obs-plugins\win-capture\`
+  even though Rewind never creates a `game_capture` source (rejected on
+  anti-cheat grounds — shim README "Why not `game_capture`").
+  `bundle_obs_windows.ps1` now prunes those six binaries (win-capture.dll
+  itself stays; monitor/window capture never touch them) and the .iss
+  carries real publisher/version metadata. Neither substitutes for the two
+  fixes only a human can do: submit the flagged file to
+  https://www.microsoft.com/en-us/wdsi/filesubmission as a developer
+  (clears in days, per-build), and Authenticode-sign `rewind.exe` + the
+  installer in CI (e.g. Azure Trusted Signing) — the durable fix.
 - **Launch tests cannot catch a missing redistributable; the static check
   can.** `tools/check_bundle_deps.dart` parses the PE import + delay-import
   tables of every binary in a bundle and fails on anything neither bundled

@@ -116,6 +116,27 @@ foreach ($owned in @('libobs', 'obs-plugins')) {
 }
 Copy-Item (Join-Path $SdkDir 'data/*') $dataDest -Recurse -Force
 
+# Prune game_capture's injection toolchain from win-capture's data dir.
+# Rewind deliberately never creates a game_capture source (see
+# native/shim/README.md "Why not game_capture" — process hooking is ruled
+# out on anti-cheat/compliance grounds), so the hook DLLs and injector
+# executables it would use are dead weight. They are also the single
+# biggest antivirus-heuristic trigger in the bundle: an UNSIGNED installer
+# carrying DLL-injection helpers next to screen-capture code is exactly the
+# shape Defender's ML flags (verified 2026-08-23: Rewind-windows-setup.exe
+# quarantined as Program:Win32/Contebrew.A!ml). win-capture.dll itself
+# stays — monitor_capture/window_capture live there and don't touch these
+# files; only a game_capture source would, at source-creation time, and we
+# never create one.
+Write-Host "==> Pruning game_capture injection binaries (unused; AV-heuristic bait)"
+$winCaptureData = Join-Path $dataDest 'obs-plugins/win-capture'
+foreach ($hookBin in @('graphics-hook32.dll', 'graphics-hook64.dll',
+        'inject-helper32.exe', 'inject-helper64.exe',
+        'get-graphics-offsets32.exe', 'get-graphics-offsets64.exe')) {
+    $p = Join-Path $winCaptureData $hookBin
+    if (Test-Path $p) { Remove-Item -Force $p }
+}
+
 # Flutter's engine data must have survived the merge: without icudtl.dat or
 # flutter_assets the app exits during engine startup, before any Dart runs.
 foreach ($required in @('icudtl.dat', 'flutter_assets')) {

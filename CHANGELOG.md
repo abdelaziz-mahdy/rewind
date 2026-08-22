@@ -4,6 +4,21 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **The Windows bundle no longer ships OBS's game-capture injection
+  toolchain.** `graphics-hook32/64.dll`, `inject-helper*.exe` and
+  `get-graphics-offsets*.exe` were packaged inside
+  `data\obs-plugins\win-capture\` although Rewind never creates a
+  `game_capture` source (process hooking is ruled out on anti-cheat
+  grounds). Unused DLL-injection helpers inside an unsigned installer are
+  textbook antivirus-heuristic bait — Windows Defender quarantined
+  `Rewind-windows-setup.exe` as `Program:Win32/Contebrew.A!ml` (a
+  machine-learning false positive, not a real detection). Display and
+  window capture never touch these files. The installer also now carries
+  publisher URLs and a version resource instead of anonymous metadata.
+
 ## [0.2.3] - 2026-08-19
 
 ### Fixed
