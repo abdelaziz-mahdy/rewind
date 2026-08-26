@@ -79,7 +79,9 @@ void main() {
     expect(find.text('12'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
-    expect(find.text('145 CS'), findsOneWidget);
+    // "+" because the Live Client Data API floors creepScore to the nearest
+    // 10 — the true CS is at least the shown value, never below it.
+    expect(find.text('145+ CS'), findsOneWidget);
   });
 
   testWidgets(

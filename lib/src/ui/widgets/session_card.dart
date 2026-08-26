@@ -325,8 +325,12 @@ class _KdLine extends StatelessWidget {
         Text('${stats.assists}', style: num.copyWith(color: tokens.text)),
         Text(' A', style: label),
         const Spacer(),
+        // "+": the Live Client Data API's playerlist floors creepScore to
+        // the nearest 10 (verified against real match history 2026-08-26 —
+        // 55 reported as 50, 29 as 20, across every match), so the exact
+        // figure is unknowable live; the true CS is >= the shown value.
         if (stats.creepScore > 0)
-          Text('${stats.creepScore} CS',
+          Text('${stats.creepScore}+ CS',
               style: theme.textTheme.numeral
                   .copyWith(fontSize: 11, color: tokens.textDim)),
       ],

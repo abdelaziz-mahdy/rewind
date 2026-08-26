@@ -4,6 +4,20 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **Match cards show CS as a floor, honestly.** Riot's Live Client Data API
+  only updates `creepScore` in steps of 10, so the exact figure was often
+  under-reported (a 55 CS game showed "50 CS"). The exact value is
+  unknowable live; cards now render "50+ CS" so the number reads as the
+  guarantee it actually is.
+
+### Fixed
+- **Settings → About reports the right version again.** The 0.2.4 release
+  bumped `pubspec.yaml` but not the `kAppVersion` constant the About screen
+  renders, so the released app called itself 0.2.3.
+
 ## [0.2.4] - 2026-08-26
 
 ### Fixed
