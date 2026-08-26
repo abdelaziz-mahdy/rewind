@@ -26,6 +26,7 @@ import 'src/games/game_icon_backfill.dart';
 import 'src/games/icon_store.dart';
 import 'src/games/game_descriptor.dart';
 import 'src/games/league/ddragon.dart';
+import 'src/games/steam_app_matcher.dart';
 import 'src/games/steam_icon_backfill.dart';
 import 'src/games/steam_icon_resolver.dart';
 import 'src/hotkey/hotkey_service.dart';
@@ -312,15 +313,50 @@ Future<void> main() async {
   // but it's still idempotent (start() itself no-ops on an
   // already-running watcher) so calling it again would be harmless if that
   // ever changes.
+  // Second-chance attribution for an achievement that fires while no game
+  // is actively detected (game closed already, or not yet added): map the
+  // appid to a configured game via its Steam manifest name instead of
+  // falling back to a raw `steam:<appid>` bucket that splits the game's
+  // clips across two sidebar groups.
+  String? gameIdForAppId(String appId) => gameIdForSteamName(
+      steamResolver.nameForAppId(appId), settings.allConfigs);
+
   void wireSteamWatchers() {
     for (final s
         in coordinator.registry.sources.whereType<SteamStatsWatcher>()) {
       s.resolveGameId = () => coordinator.activeGame.value;
+      s.resolveGameIdForAppId = (appId) => gameIdForAppId('$appId');
       unawaited(s.start());
     }
   }
 
   wireSteamWatchers();
+
+  // One-shot heal of clips already recorded under a `steam:<appid>`
+  // placeholder by earlier sessions — re-home them to the configured game
+  // now that the appid can be mapped, and drop the placeholder's own config
+  // row (auto-created by configFor) so the rail stops showing a phantom
+  // second entry for the same game.
+  unawaited(Future(() async {
+    final healed = await library.reassignGameIds((gameId) {
+      if (!gameId.startsWith('steam:')) return null;
+      return gameIdForAppId(gameId.substring('steam:'.length));
+    });
+    final stale = [
+      for (final c in settings.allConfigs)
+        if (c.gameId.startsWith('steam:') &&
+            gameIdForAppId(c.gameId.substring('steam:'.length)) != null)
+          c.gameId,
+    ];
+    for (final id in stale) {
+      settings.removeConfig(id);
+    }
+    if (stale.isNotEmpty) await store.save(settings);
+    if (healed > 0 || stale.isNotEmpty) {
+      talker.info('Steam heal: re-homed $healed clip(s), removed '
+          '${stale.length} placeholder config(s)');
+    }
+  }));
   // The Steam status line in Settings — reflects whatever the (always-
   // present) watcher's own discovery/toggle state currently is; see
   // `SteamStatsWatcher`'s doc for its status strings. `RewindApp`/`Shell`

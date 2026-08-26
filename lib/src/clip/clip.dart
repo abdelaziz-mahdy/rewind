@@ -52,7 +52,11 @@ ClipOrigin _originFrom(Map<String, dynamic> j) {
 
 class Clip {
   final String path;
-  final String gameId;
+
+  /// Mutable (like [protected]/[durationMs]) so a mis-attributed clip can be
+  /// re-homed after the fact — see `ClipLibrary.reassignGameIds`, which
+  /// heals `steam:<appid>` placeholder ids once the real game is known.
+  String gameId;
   final GameEventKind event;
   final DateTime createdAt;
   final int sizeBytes;

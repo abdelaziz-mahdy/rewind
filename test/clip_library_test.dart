@@ -28,6 +28,53 @@ void main() {
     expect(loaded.all.single.event, GameEventKind.manual);
   });
 
+  test('reassignGameIds rewrites mapped clips, persists, and leaves the rest',
+      () async {
+    final a = await _mp4(tmp, 'a.mp4');
+    final b = await _mp4(tmp, 'b.mp4');
+    final lib = ClipLibrary(clipsDir: tmp)
+      ..add(Clip(
+          path: a.path,
+          gameId: 'steam:431240',
+          event: GameEventKind.achievement,
+          createdAt: DateTime(2026, 8, 25),
+          sizeBytes: 8))
+      ..add(Clip(
+          path: b.path,
+          gameId: 'league_of_legends',
+          event: GameEventKind.kill,
+          createdAt: DateTime(2026, 8, 25),
+          sizeBytes: 8));
+
+    final changed = await lib.reassignGameIds((gameId) =>
+        gameId == 'steam:431240' ? 'app:golf_with_your_friends' : null);
+
+    expect(changed, 1);
+    expect(lib.all.map((c) => c.gameId),
+        unorderedEquals(['app:golf_with_your_friends', 'league_of_legends']));
+    final loaded = await ClipLibrary.load(tmp);
+    expect(loaded.all.map((c) => c.gameId),
+        unorderedEquals(['app:golf_with_your_friends', 'league_of_legends']),
+        reason: 'the reassignment must be persisted to clips.json');
+  });
+
+  test('reassignGameIds with no matches does not rewrite the index', () async {
+    final a = await _mp4(tmp, 'a.mp4');
+    final lib = ClipLibrary(clipsDir: tmp)
+      ..add(Clip(
+          path: a.path,
+          gameId: 'desktop',
+          event: GameEventKind.manual,
+          createdAt: DateTime(2026, 8, 25),
+          sizeBytes: 8));
+
+    final changed = await lib.reassignGameIds((_) => null);
+
+    expect(changed, 0);
+    expect(File(p.join(tmp.path, 'clips.json')).existsSync(), isFalse,
+        reason: 'no change means no save');
+  });
+
   test('indexed file is not re-adopted when its stored path form differs',
       () async {
     final f = await _mp4(tmp, 'a.mp4');

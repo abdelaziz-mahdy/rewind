@@ -79,8 +79,16 @@ class SteamStatsWatcher implements GameEventSource {
 
   /// Resolves the currently-active DETECTED game -- same contract as
   /// `SteamAchievementWatcher.resolveGameId`; set by `main.dart` once the
-  /// coordinator exists. Null (the default) falls back to `steam:<appid>`.
+  /// coordinator exists. Null (the default) falls back to
+  /// [resolveGameIdForAppId], then to `steam:<appid>`.
   String? Function()? resolveGameId;
+
+  /// Second-chance attribution when no game is actively detected: maps the
+  /// unlocking appid to a configured game (via the Steam manifest's name --
+  /// see `gameIdForSteamName`). Without this, an achievement firing before
+  /// detection catches up lands in a raw `steam:<appid>` bucket, splitting
+  /// one game's clips across two sidebar groups.
+  String? Function(int appId)? resolveGameIdForAppId;
 
   SteamStatsWatcher({
     required this.settings,
@@ -295,7 +303,9 @@ class SteamStatsWatcher implements GameEventSource {
         final label = await _displayNameFor(statsDir, appId, index);
         talker.info('Steam: achievement unlocked ($label, appid $appId)');
         _controller.add(GameEvent(
-          gameId: resolveGameId?.call() ?? 'steam:$appId',
+          gameId: resolveGameId?.call() ??
+              resolveGameIdForAppId?.call(appId) ??
+              'steam:$appId',
           kind: GameEventKind.achievement,
           meta: {'label': label, 'appId': appId, 'index': index},
         ));

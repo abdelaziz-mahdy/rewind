@@ -92,6 +92,26 @@ class ClipLibrary extends ChangeNotifier {
     await save();
   }
 
+  /// Re-homes clips whose gameId [mapper] resolves to a different id (null =
+  /// leave unchanged), persisting only when something actually changed.
+  /// Startup healing for `steam:<appid>` placeholder ids recorded before the
+  /// appid could be mapped to a configured game (see `gameIdForSteamName`).
+  /// Returns how many clips were reassigned.
+  Future<int> reassignGameIds(String? Function(String gameId) mapper) async {
+    var changed = 0;
+    for (final clip in _clips) {
+      final mapped = mapper(clip.gameId);
+      if (mapped == null || mapped == clip.gameId) continue;
+      clip.gameId = mapped;
+      changed++;
+    }
+    if (changed > 0) {
+      notifyListeners();
+      await save();
+    }
+    return changed;
+  }
+
   Future<void> save() {
     final next = _pendingSave.then((_) => _writeIndex());
     // Keep the chain usable even when a write fails — the NEXT save must

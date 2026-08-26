@@ -61,6 +61,19 @@ void main() {
         steamappsRoots: () => roots,
       );
 
+  test('nameForAppId returns the Steam name for an installed appid', () {
+    final steamapps = _fakeSteam(
+      Directory(p.join(tmp.path, 'root'))..createSync(),
+      appId: '431240',
+      name: 'Golf With Your Friends',
+      installDir: 'Golf With Your Friends',
+    );
+    final resolver = resolverFor([steamapps]);
+
+    expect(resolver.nameForAppId('431240'), 'Golf With Your Friends');
+    expect(resolver.nameForAppId('999999'), isNull);
+  });
+
   test('resolves appid, name and cached icon from install dir', () {
     final steamapps = _fakeSteam(
       Directory(p.join(tmp.path, 'root'))..createSync(),

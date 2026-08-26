@@ -94,6 +94,18 @@ class SteamIconResolver {
     return m == null ? null : (appId: m.appId, name: m.name);
   }
 
+  /// Steam's display name for [appId] if it's an installed game (has an
+  /// `appmanifest_<appId>.acf` in any library), else null. Used to map a
+  /// bare appid — all Steam's local stats cache identifies a game by — back
+  /// to a configured game (see `gameIdForSteamName`).
+  String? nameForAppId(String appId) {
+    final index = _index ??= _buildIndex();
+    for (final m in index.values) {
+      if (m.appId == appId) return m.name;
+    }
+    return null;
+  }
+
   SteamGameArt? _resolve(String normalizedInstallDir) {
     final index = _index ??= _buildIndex();
     final manifest = index[normalizedInstallDir];

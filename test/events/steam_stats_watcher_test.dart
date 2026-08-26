@@ -269,6 +269,33 @@ void main() {
     });
 
     test(
+        'resolveGameIdForAppId maps the appid to a configured game when no '
+        'game is actively detected', () async {
+      watcher.resolveGameId = () => null;
+      watcher.resolveGameIdForAppId =
+          (appId) => appId == 730 ? 'app:counter_strike_2' : null;
+      await seedEmpty();
+      final unlockEpoch = fakeNow.millisecondsSinceEpoch ~/ 1000;
+      fs.putFile(tree1StatsDir, 'UserGameStats_${tree1Id3}_730.bin',
+          _statsBytes({17: unlockEpoch}), DateTime(2026, 7, 19, 11, 5));
+      await watcher.runWatchNow();
+      await Future<void>.delayed(Duration.zero);
+      expect(emitted.single.gameId, 'app:counter_strike_2');
+    });
+
+    test('an actively-detected game wins over the appid mapping', () async {
+      watcher.resolveGameId = () => 'cs2_live';
+      watcher.resolveGameIdForAppId = (_) => 'app:counter_strike_2';
+      await seedEmpty();
+      final unlockEpoch = fakeNow.millisecondsSinceEpoch ~/ 1000;
+      fs.putFile(tree1StatsDir, 'UserGameStats_${tree1Id3}_730.bin',
+          _statsBytes({17: unlockEpoch}), DateTime(2026, 7, 19, 11, 5));
+      await watcher.runWatchNow();
+      await Future<void>.delayed(Duration.zero);
+      expect(emitted.single.gameId, 'cs2_live');
+    });
+
+    test(
         'a missing schema fetch still emits, falling back to a numbered '
         'placeholder', () async {
       await seedEmpty();
