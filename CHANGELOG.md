@@ -4,7 +4,26 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.4] - 2026-08-22
+## [0.2.4] - 2026-08-26
+
+### Fixed
+- **A thumbnail that exists is always shown.** When ffmpeg_kit evicted a
+  finished session from its registry, the lookup failure was recorded as
+  "this video is broken" even though the JPEG had been written — the clip
+  then showed a placeholder for the whole session (four clips seen stuck
+  this way live). The generator now treats the file on disk as the verdict
+  after a lost session, and the cache checks disk before its negative
+  cache.
+- **Every clip gets a thumbnail, not just the ones you scroll past.**
+  Generation was lazy-only, so clips that never entered a view kept no
+  thumbnail forever (36 of 73 in a real library). A throttled one-shot
+  backfill now fills the gaps at startup.
+- **Steam achievements land in the right game, not a raw `steam:<appid>`
+  bucket.** An achievement firing while no game was actively detected was
+  filed under `steam:431240`-style ids, splitting one game's clips across
+  two sidebar groups. The appid is now mapped to the configured game via
+  its Steam manifest name, clips already mis-filed are re-homed at
+  startup, and the placeholder's phantom sidebar row is removed.
 
 ### Changed
 - **The Windows bundle no longer ships OBS's game-capture injection
