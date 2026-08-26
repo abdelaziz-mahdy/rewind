@@ -366,9 +366,13 @@ Future<void> main() async {
       .firstOrNull
       ?.status;
 
-  // No startup backfill either, for the same reason — the app must idle at
-  // ~0% extra CPU. Missing thumbnails fill in on demand when their clip
-  // first scrolls into a view.
+  // Startup thumbnail backfill, throttled: lazy-only generation left every
+  // clip that never scrolled into view without a thumbnail forever (36 of
+  // 73 in a real library, 2026-08-26). One at a time with a between-clip
+  // delay (see backfillMissingThumbnails), a one-shot pass over only the
+  // missing ones — bounded work at launch, then back to ~0% idle CPU (the
+  // zero-idle rule is about repeating timers, not a finite catch-up).
+  unawaited(backfillMissingThumbnails(library.all, thumbnailCache));
 
   // Always-on perf telemetry: one C call + one small JSONL append every
   // 10s (see PerfMonitor's own doc) — negligible overhead, but the
