@@ -94,6 +94,29 @@ void main() {
       expect(generator.callCount, 1, reason: 'must not retry after a failure');
     });
 
+    test(
+        'a thumbnail that appears on disk after a failed generation is '
+        'served, not masked by the negative cache', () async {
+      // Real scenario: ffmpeg wrote the file but ffmpeg_kit's session lookup
+      // threw SESSION_NOT_FOUND, so the generator reported failure — the
+      // artifact exists even though the attempt was recorded as failed.
+      final clipFile = File(p.join(tmp.path, 'a.mp4'))..writeAsBytesSync([0]);
+      final generator = FakeThumbnailGenerator(failFor: {clipFile.path});
+      final cache = ThumbnailCache(generator);
+      final clip = _clip(clipFile.path);
+
+      expect(await cache.ensure(clip), isNull);
+
+      final thumb = File(ThumbnailCache.thumbPathFor(clipFile.path))
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync([1]);
+
+      final served = await cache.ensure(clip);
+      expect(served, isNotNull);
+      expect(served!.path, thumb.path);
+      expect(generator.callCount, 1, reason: 'file on disk needs no retry');
+    });
+
     test('invalidate deletes the cached file and clears the negative cache',
         () async {
       final clipFile = File(p.join(tmp.path, 'broken.mp4'))

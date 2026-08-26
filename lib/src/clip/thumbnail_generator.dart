@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
@@ -46,34 +47,64 @@ List<String> thumbnailArguments(String videoPath, String thumbPath) => [
 /// media_kit gotchas for the archaeology). One decoded frame via ffmpeg has
 /// none of those failure modes and needs no mpv at all.
 class FfmpegThumbnailGenerator implements ThumbnailGenerator {
+  /// Runs ffmpeg with the given arguments and returns the session handle.
+  /// Injectable so tests never touch the real FFmpeg plugin (absent in the
+  /// test host); typed `Object` to keep ffmpeg_kit types out of the seam.
+  final Future<Object> Function(List<String> args) _execute;
+
+  /// Looks up the session's exit code (null while unknown). Throws
+  /// `PlatformException(SESSION_NOT_FOUND)` when ffmpeg_kit has evicted the
+  /// session from its registry — see [generate] for the fallback.
+  final Future<int?> Function(Object session) _returnCodeOf;
+
+  FfmpegThumbnailGenerator({
+    Future<Object> Function(List<String> args)? execute,
+    Future<int?> Function(Object session)? returnCodeOf,
+  })  : _execute = execute ?? _executeReal,
+        _returnCodeOf = returnCodeOf ?? _returnCodeOfReal;
+
+  static Future<Object> _executeReal(List<String> args) =>
+      FFmpegKit.executeWithArguments(args);
+
+  static Future<int?> _returnCodeOfReal(Object session) async =>
+      (await (session as FFmpegSession).getReturnCode())?.getValue();
+
   @override
   Future<bool> generate(String videoPath, String thumbPath) async {
     try {
       await File(thumbPath).parent.create(recursive: true);
-      final session = await FFmpegKit.executeWithArguments(
-          thumbnailArguments(videoPath, thumbPath));
+      final session = await _execute(thumbnailArguments(videoPath, thumbPath));
       // `getReturnCode()` looks the session back up by id, and ffmpeg_kit
       // evicts old sessions from its own registry once enough have run —
       // the lookup then throws SESSION_NOT_FOUND. That says nothing about
-      // this video, so it is worth one retry rather than being recorded as
-      // "unusable file" by the caller's negative cache. The real cure is
-      // running fewer at once (see ThumbnailCache.maxConcurrent); this is
-      // the belt to that braces.
+      // this video (ffmpeg itself may well have succeeded), so retry once,
+      // then fall through to the file-exists check below as the verdict —
+      // the artifact on disk is the ground truth, and returning false here
+      // would negative-cache a thumbnail that actually exists (seen live
+      // 2026-08-25: four clips stuck on placeholders for a whole session
+      // with their JPEGs sitting in .thumbs). The real cure for the
+      // eviction is running fewer at once (see ThumbnailCache.
+      // maxConcurrent); this is the belt to those braces.
       int? code;
+      var lookupLost = false;
       for (var attempt = 1; attempt <= 2 && code == null; attempt++) {
         try {
-          code = (await session.getReturnCode())?.getValue();
+          code = await _returnCodeOf(session);
         } on PlatformException catch (err) {
           talker.warning('Thumbnail: ffmpeg session lookup failed '
               '(${err.code}) for $videoPath — attempt $attempt of 2.');
-          if (attempt == 2) return false;
-          await Future<void>.delayed(const Duration(milliseconds: 150));
+          lookupLost = attempt == 2;
+          if (!lookupLost) {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+          }
         }
       }
-      final ok = code != null && ReturnCode(code).isValueSuccess();
-      if (!ok) {
-        talker.warning('Thumbnail: ffmpeg failed for $videoPath');
-        return false;
+      if (!lookupLost) {
+        final ok = code != null && ReturnCode(code).isValueSuccess();
+        if (!ok) {
+          talker.warning('Thumbnail: ffmpeg failed for $videoPath');
+          return false;
+        }
       }
       // ffmpeg can exit 0 having written nothing for a sub-second/corrupt
       // file — verify the artifact exists before reporting success.

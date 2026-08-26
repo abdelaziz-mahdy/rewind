@@ -77,10 +77,14 @@ class ThumbnailCache {
   /// still failing from an earlier attempt this session (negative cache).
   Future<File?> ensure(Clip clip) {
     final thumbPath = thumbPathFor(clip.path);
-    if (_failed.contains(thumbPath)) return Future.value(null);
-
+    // Disk before the negative cache: a "failed" generation can still have
+    // produced the file (ffmpeg succeeded but ffmpeg_kit's session lookup
+    // threw SESSION_NOT_FOUND — see FfmpegThumbnailGenerator), and an
+    // artifact that exists is always worth serving.
     final existing = File(thumbPath);
     if (existing.existsSync()) return Future.value(existing);
+
+    if (_failed.contains(thumbPath)) return Future.value(null);
 
     final pending = _inFlight[thumbPath];
     if (pending != null) return pending;
