@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -98,12 +99,18 @@ class SteamIconResolver {
   /// `appmanifest_<appId>.acf` in any library), else null. Used to map a
   /// bare appid — all Steam's local stats cache identifies a game by — back
   /// to a configured game (see `gameIdForSteamName`).
+  ///
+  /// Falls back to the persisted appid->name cache when no manifest is
+  /// readable right now: a Steam library on an external drive disappears
+  /// entirely while unplugged (its manifests live ON that drive), which
+  /// left the startup heal in `main.dart` unable to map `steam:<appid>`
+  /// placeholders — seen live 2026-08-30 with /Volumes/gaming unplugged.
   String? nameForAppId(String appId) {
     final index = _index ??= _buildIndex();
     for (final m in index.values) {
       if (m.appId == appId) return m.name;
     }
-    return null;
+    return _persistedNames()[appId];
   }
 
   SteamGameArt? _resolve(String normalizedInstallDir) {
@@ -154,7 +161,51 @@ class SteamIconResolver {
         // Unreadable library — skip, best-effort.
       }
     }
+    _persistNames(index);
     return index;
+  }
+
+  Map<String, String>? _names;
+
+  File get _namesFile => File(p.join(cacheDir.path, 'steam-names.json'));
+
+  /// The appid->name pairs remembered from every past index build, so a
+  /// game keeps resolving after its library goes away (drive unplugged,
+  /// game uninstalled). Lives beside the cached icons. Empty on any read
+  /// or parse failure — never throws.
+  Map<String, String> _persistedNames() {
+    if (_names != null) return _names!;
+    try {
+      final decoded = jsonDecode(_namesFile.readAsStringSync());
+      return _names = {
+        if (decoded is Map)
+          for (final e in decoded.entries)
+            if (e.value is String) '${e.key}': e.value as String,
+      };
+    } catch (_) {
+      return _names = {};
+    }
+  }
+
+  /// Merges the freshly built index into the persisted names — merge only,
+  /// never remove: an unplugged drive yields FEWER manifests, and wiping
+  /// on that would defeat the cache's whole purpose. Best-effort write.
+  void _persistNames(Map<String, _Manifest> index) {
+    final names = _persistedNames();
+    var changed = false;
+    for (final m in index.values) {
+      if (names[m.appId] != m.name) {
+        names[m.appId] = m.name;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    try {
+      if (!cacheDir.existsSync()) cacheDir.createSync(recursive: true);
+      _namesFile.writeAsStringSync(jsonEncode(names));
+    } catch (_) {
+      // Cache dir unwritable — fallback simply stays session-local.
+    }
   }
 
   List<Directory> _libraryFolders(Directory steamapps) {

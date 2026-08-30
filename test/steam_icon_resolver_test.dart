@@ -217,6 +217,65 @@ void main() {
     expect(resolverFor([steamapps]).steamGameByInstallDir('explorer'), isNull);
   });
 
+  group('persisted appid->name cache', () {
+    test('nameForAppId falls back to persisted names when no manifest is '
+        'readable (external drive unplugged)', () {
+      final steamapps = _fakeSteam(
+        Directory(p.join(tmp.path, 'root'))..createSync(),
+        appId: '431240',
+        name: 'Golf With Your Friends',
+        installDir: 'Golf With Your Friends',
+      );
+      // First session: drive mounted, manifest readable -> primes the cache.
+      expect(resolverFor([steamapps]).nameForAppId('431240'),
+          'Golf With Your Friends');
+
+      // Next session: drive unplugged (no steamapps roots at all).
+      final offline = resolverFor(const []);
+      expect(offline.nameForAppId('431240'), 'Golf With Your Friends');
+      expect(offline.nameForAppId('999999'), isNull);
+    });
+
+    test('an index rebuild that sees fewer games merges, never wipes', () {
+      final rootA = Directory(p.join(tmp.path, 'a'))..createSync();
+      final steamappsA =
+          _fakeSteam(rootA, appId: '1', name: 'GameA', installDir: 'GameA');
+      expect(resolverFor([steamappsA]).nameForAppId('1'), 'GameA');
+
+      // A later session sees a DIFFERENT library only (A's drive unplugged).
+      final rootB = Directory(p.join(tmp.path, 'b'))..createSync();
+      final steamappsB =
+          _fakeSteam(rootB, appId: '2', name: 'GameB', installDir: 'GameB');
+      final r = resolverFor([steamappsB]);
+      expect(r.nameForAppId('2'), 'GameB');
+      expect(r.nameForAppId('1'), 'GameA');
+
+      // And a session with nothing mounted still knows both.
+      final offline = resolverFor(const []);
+      expect(offline.nameForAppId('1'), 'GameA');
+      expect(offline.nameForAppId('2'), 'GameB');
+    });
+
+    test('a live manifest wins over a stale persisted name', () {
+      final rootA = Directory(p.join(tmp.path, 'a'))..createSync();
+      final steamappsA =
+          _fakeSteam(rootA, appId: '1', name: 'Old Name', installDir: 'G');
+      expect(resolverFor([steamappsA]).nameForAppId('1'), 'Old Name');
+
+      final rootB = Directory(p.join(tmp.path, 'b'))..createSync();
+      final steamappsB =
+          _fakeSteam(rootB, appId: '1', name: 'New Name', installDir: 'G');
+      expect(resolverFor([steamappsB]).nameForAppId('1'), 'New Name');
+    });
+
+    test('a corrupt cache file is ignored, not fatal', () {
+      cacheDir.createSync(recursive: true);
+      File(p.join(cacheDir.path, 'steam-names.json'))
+          .writeAsStringSync('{not json');
+      expect(resolverFor(const []).nameForAppId('1'), isNull);
+    });
+  });
+
   test('memoizes: repeated resolves return the same cached path', () {
     final steamapps = _fakeSteam(
       Directory(p.join(tmp.path, 'root'))..createSync(),

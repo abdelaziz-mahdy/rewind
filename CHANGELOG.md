@@ -4,6 +4,29 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **Minimum macOS is now 12.0** (was 10.15): `ffmpeg_kit_flutter_new`
+  4.6.x requires it. Screen capture already needed macOS 12.3's
+  ScreenCaptureKit, so no working configuration is lost.
+
+### Fixed
+- **Steam achievement attribution survives an unplugged game drive.** The
+  appid→game mapping (used by both live achievement attribution and the
+  startup heal that removes phantom `steam:<appid>` sidebar rows) read
+  names only from Steam's `appmanifest_*.acf` files — which live on the
+  same drive as the games, so a Steam library on an external drive took
+  the mapping with it when unplugged (seen live 2026-08-30: `steam:431240`
+  and `steam:632360` rows persisted with `/Volumes/gaming` absent).
+  `SteamIconResolver` now persists every appid→name pair it has ever seen
+  to `steam-names.json` beside the cached icons (merge-only, like the icon
+  cache) and falls back to it when no manifest is readable.
+- **macOS release builds compile again.** `ffmpeg_kit_flutter_new` 4.5.1
+  pinned Swift Package Manager checksums for xcframework artifacts that
+  were re-uploaded upstream, failing every build with a checksum mismatch;
+  upgraded to 4.6.2, whose pins match the served artifacts.
+
 ## [0.2.5] - 2026-08-26
 
 ### Changed
