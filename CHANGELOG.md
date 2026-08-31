@@ -4,7 +4,7 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.6] - 2026-08-30
 
 ### Changed
 - **Minimum macOS is now 12.0** (was 10.15): `ffmpeg_kit_flutter_new`
