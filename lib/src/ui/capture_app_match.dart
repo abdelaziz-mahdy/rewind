@@ -1,6 +1,7 @@
 import '../events/game_catalog.dart';
 import '../settings/app_settings.dart';
 import '../settings/game_config.dart';
+import '../games/everyday_apps.dart';
 import '../games/game_descriptor.dart';
 import '../games/steam_icon_resolver.dart';
 import '../obs/app_info.dart';
@@ -134,25 +135,66 @@ String learnAppAsGame(AppSettings settings, AppInfo a,
   return gameId;
 }
 
-/// Splits the capture-source menu's app list into probable games and
-/// everything else, each alphabetized case-insensitively. "Game" means a
-/// [popularGamesCatalog] process match, or a Windows exe under
-/// CrossOver/Wine (empty bundle id — overwhelmingly games in practice, and
-/// exactly the entries a user opens this menu hunting for).
+/// How likely a running app is to be a game, from what the enumeration
+/// already knows. Ordering only: nothing here hides an app.
+enum GameLikelihood { likely, possible, unknown, unlikely }
+
+/// [isSteamGame]: the app resolved to an entry in the local Steam library.
+GameLikelihood gameLikelihood(
+  AppInfo app, {
+  bool isSteamGame = false,
+  List<CatalogGame> catalog = popularGamesCatalog,
+}) {
+  if (isSteamGame || matchingCatalogGame(app, catalog) != null) {
+    return GameLikelihood.likely;
+  }
+  if (isEverydayApp(app.bundleId)) return GameLikelihood.unlikely;
+  // A Windows exe under CrossOver/Wine (empty bundle id) is overwhelmingly a
+  // game in practice.
+  if (app.bundleId.isEmpty) return GameLikelihood.likely;
+  // Covering a whole display is the fullscreen-game signature (see
+  // [AppInfo.displayUuid]).
+  if (app.displayUuid.isNotEmpty) return GameLikelihood.possible;
+  return GameLikelihood.unknown;
+}
+
+int _byName(AppInfo a, AppInfo b) =>
+    a.name.toLowerCase().compareTo(b.name.toLowerCase());
+
+/// [apps] ordered most-likely-game first, alphabetized within each level.
+List<AppInfo> rankByGameLikelihood(
+  List<AppInfo> apps, {
+  bool Function(AppInfo)? isSteamGame,
+  List<CatalogGame> catalog = popularGamesCatalog,
+}) {
+  final level = {
+    for (final a in apps)
+      a: gameLikelihood(a,
+          isSteamGame: isSteamGame?.call(a) ?? false, catalog: catalog),
+  };
+  return [...apps]..sort((a, b) {
+      final byLevel = level[a]!.index.compareTo(level[b]!.index);
+      return byLevel != 0 ? byLevel : _byName(a, b);
+    });
+}
+
+/// Splits the capture-source menu's app list into probable games
+/// ([GameLikelihood.likely] or [GameLikelihood.possible]) and everything
+/// else, each alphabetized case-insensitively.
 ({List<AppInfo> games, List<AppInfo> others}) partitionCapturableApps(
   List<AppInfo> apps, [
   List<CatalogGame> catalog = popularGamesCatalog,
 ]) {
-  int byName(AppInfo a, AppInfo b) =>
-      a.name.toLowerCase().compareTo(b.name.toLowerCase());
   final games = <AppInfo>[];
   final others = <AppInfo>[];
   for (final app in apps) {
-    final isGame =
-        app.bundleId.isEmpty || matchingCatalogGame(app, catalog) != null;
-    (isGame ? games : others).add(app);
+    final l = gameLikelihood(app, catalog: catalog);
+    (l == GameLikelihood.likely || l == GameLikelihood.possible
+            ? games
+            : others)
+        .add(app);
   }
-  games.sort(byName);
-  others.sort(byName);
+  games.sort(_byName);
+  others.sort(_byName);
   return (games: games, others: others);
 }

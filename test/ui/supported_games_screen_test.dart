@@ -308,6 +308,41 @@ void main() {
 
     expect(find.text('Two'), findsOneWidget);
   });
+
+  // The game you are playing is the one you came here to add. It used to sit
+  // under the whole catalog, so adding it meant scrolling past every title
+  // you don't own.
+  group('what is running comes first', () {
+    testWidgets('"Running now" sits above the catalog', (t) async {
+      await _pump(
+          t,
+          _app(screen(
+            listApps: () => [
+              const AppInfo(
+                  bundleId: 'com.pg.hotel',
+                  name: 'Penguin Hotel',
+                  pid: 42,
+                  windowId: 1),
+            ],
+          )));
+
+      final running =
+          find.byKey(const ValueKey('runningAppRow:app:penguin_hotel'));
+      expect(running, findsOneWidget);
+      expect(t.getTopLeft(running).dy,
+          lessThan(t.getTopLeft(row('league_of_legends')).dy));
+      expect(t.getTopLeft(find.text('Running now')).dy,
+          lessThan(t.getTopLeft(row('league_of_legends')).dy));
+    });
+
+    testWidgets('a running catalog game is the first catalog row', (t) async {
+      coordinator.activeGameIds.value = {'app:cs2'};
+      await _pump(t, _app(screen()));
+
+      expect(t.getTopLeft(row('app:cs2')).dy,
+          lessThan(t.getTopLeft(row('league_of_legends')).dy));
+    });
+  });
 }
 
 /// Minimal on-disk Steam layout for one game under [parent]; returns the

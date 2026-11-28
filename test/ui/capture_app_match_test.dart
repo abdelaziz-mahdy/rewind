@@ -112,10 +112,97 @@ void main() {
           grouped.others.map((a) => a.name).toList(), ['Discord', 'Terminal']);
     });
 
+    test('a fullscreen app counts as a probable game', () {
+      const apps = [
+        AppInfo(bundleId: 'com.indie.fs', name: 'Fs', pid: 1, displayUuid: 'D'),
+        AppInfo(bundleId: 'com.hnc.Discord', name: 'Discord', pid: 2),
+      ];
+      final grouped = partitionCapturableApps(apps);
+      expect(grouped.games.map((a) => a.name), ['Fs']);
+    });
+
     test('empty input yields two empty groups', () {
       final grouped = partitionCapturableApps(const []);
       expect(grouped.games, isEmpty);
       expect(grouped.others, isEmpty);
+    });
+  });
+
+  group('gameLikelihood ranks what is probably a game first', () {
+    test('catalog match, Wine exe and Steam game outrank a fullscreen app', () {
+      const cs2 =
+          AppInfo(bundleId: 'com.valve.cs2', name: 'Counter-Strike 2', pid: 1);
+      const wine = AppInfo(bundleId: '', name: 'Game-Win64-Shipping', pid: 2);
+      const native = AppInfo(bundleId: 'com.indie.robot', name: 'REPO', pid: 3);
+      const fullscreen = AppInfo(
+          bundleId: 'com.indie.fs', name: 'Fs', pid: 4, displayUuid: 'D1');
+      const plain = AppInfo(bundleId: 'com.indie.plain', name: 'Plain', pid: 5);
+      expect(gameLikelihood(cs2), GameLikelihood.likely);
+      expect(gameLikelihood(wine), GameLikelihood.likely);
+      expect(gameLikelihood(native, isSteamGame: true), GameLikelihood.likely);
+      expect(gameLikelihood(fullscreen), GameLikelihood.possible);
+      expect(gameLikelihood(plain), GameLikelihood.unknown);
+    });
+
+    test('well-known non-game apps sink below unknown apps', () {
+      for (final id in [
+        'com.apple.Safari',
+        'com.google.Chrome',
+        'com.hnc.Discord',
+        'com.microsoft.VSCode',
+        // Windows: the title:class:exe window token.
+        'Inbox - Chrome:Chrome_WidgetWin_1:chrome.exe',
+        'Friends:Chrome_WidgetWin_1:Discord.exe',
+      ]) {
+        expect(gameLikelihood(AppInfo(bundleId: id, name: id, pid: 1)),
+            GameLikelihood.unlikely,
+            reason: id);
+      }
+    });
+
+    test('a Windows game exe is not mistaken for an everyday app', () {
+      expect(
+          gameLikelihood(const AppInfo(
+              bundleId: 'Hollow:UnityWndClass:Hollow.exe',
+              name: 'Hollow',
+              pid: 1,
+              displayUuid: 'D1')),
+          GameLikelihood.possible);
+    });
+
+    test('a fullscreen browser is still not a game', () {
+      expect(
+          gameLikelihood(const AppInfo(
+              bundleId: 'com.google.Chrome',
+              name: 'Google Chrome',
+              pid: 1,
+              displayUuid: 'D1')),
+          GameLikelihood.unlikely);
+    });
+
+    test('rankByGameLikelihood: most likely first, then by name', () {
+      const apps = [
+        AppInfo(bundleId: 'com.apple.Terminal', name: 'Terminal', pid: 1),
+        AppInfo(bundleId: 'com.indie.zeta', name: 'zeta', pid: 2),
+        AppInfo(
+            bundleId: 'com.indie.fs',
+            name: 'Fullscreen',
+            pid: 3,
+            displayUuid: 'D1'),
+        AppInfo(bundleId: '', name: 'WineGame', pid: 4),
+        AppInfo(bundleId: 'com.indie.alpha', name: 'Alpha', pid: 5),
+        AppInfo(bundleId: 'com.indie.steam', name: 'SteamOne', pid: 6),
+      ];
+      final ranked =
+          rankByGameLikelihood(apps, isSteamGame: (a) => a.name == 'SteamOne');
+      expect(ranked.map((a) => a.name).toList(), [
+        'SteamOne',
+        'WineGame',
+        'Fullscreen',
+        'Alpha',
+        'zeta',
+        'Terminal',
+      ]);
     });
   });
 
