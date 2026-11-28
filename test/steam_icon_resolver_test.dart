@@ -218,7 +218,8 @@ void main() {
   });
 
   group('persisted appid->name cache', () {
-    test('nameForAppId falls back to persisted names when no manifest is '
+    test(
+        'nameForAppId falls back to persisted names when no manifest is '
         'readable (external drive unplugged)', () {
       final steamapps = _fakeSteam(
         Directory(p.join(tmp.path, 'root'))..createSync(),
