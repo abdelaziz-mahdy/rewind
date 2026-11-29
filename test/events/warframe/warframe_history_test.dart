@@ -1,0 +1,160 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rewind/src/events/warframe/warframe_history.dart';
+import 'package:rewind/src/events/warframe/warframe_reparse.dart';
+
+import 'ee_log_fixture.dart';
+
+void main() {
+  group('WarframeSessionTracker (via parseEeLogText)', () {
+    late WarframeSession s;
+    setUp(() {
+      s = parseEeLogText(fullFixtureLog(), ownAccountId: fixtureOwnId).single;
+    });
+
+    test('session identity and wall-clock anchoring', () {
+      expect(s.id, '2026-11-29_14-25-55');
+      expect(s.startedAtUtc, DateTime.utc(2026, 11, 29, 18, 25, 55));
+      expect(s.player, fixturePlayer);
+      // 800.000 - 0.484 seconds after the header.
+      expect(s.endedAt,
+          s.startedAtUtc.add(const Duration(microseconds: 799516000)));
+    });
+
+    test(
+        'the Mastery test is recorded as one, the Dojo visit is not a '
+        'separate mission', () {
+      expect(s.missions.map((m) => m.kind).toList(), [
+        MissionKind.masteryTest,
+        MissionKind.mission,
+        MissionKind.mission,
+        MissionKind.mission,
+      ]);
+      expect(s.missions.first.result, MissionResult.succeeded);
+    });
+
+    test('junction: node, friendly name, type, result', () {
+      final m = s.missions[1];
+      expect(m.nodeId, 'EarthToVenusJunction');
+      expect(m.displayName, 'VENUS JUNCTION (Earth)');
+      expect(m.logMissionType, 'MT_JUNCTION');
+      expect(m.levelPath, '/Lotus/Levels/Proc/Hub/TennoJunctionProcLevel');
+      expect(m.result, MissionResult.succeeded);
+      expect(m.rewardsGiven, isTrue);
+      expect(m.endedAt, isNotNull);
+    });
+
+    test('fissure: waves, rotation, extraction, void tier', () {
+      final m = s.missions[2];
+      expect(m.nodeId, 'SolNode23');
+      expect(m.voidTier, 'VoidT2');
+      expect(m.defenseWaves, 2);
+      expect(m.rotationRewards, 1);
+      expect(m.extracted, isTrue);
+      expect(m.result, MissionResult.succeeded);
+    });
+
+    test('relic rewards: only the own pick is mine', () {
+      expect(s.relicRewards, hasLength(2));
+      expect(s.relicRewards[0].mine, isTrue);
+      expect(s.relicRewards[0].missionIndex, 2);
+      expect(s.relicRewards[1].accountId, fixtureSquadId);
+      expect(s.relicRewards[1].mine, isFalse);
+    });
+
+    test('unknown own account id: attribution fails closed (null)', () {
+      final anon = parseEeLogText(fullFixtureLog()).single;
+      expect(anon.relicRewards.map((r) => r.mine), [null, null]);
+    });
+
+    test('trade accepted, then an aborted mission', () {
+      expect(s.trades.single.status, TradeStatus.accepted);
+      expect(s.trades.single.partner, 'TestTrader');
+      final aborted = s.missions[3];
+      expect(aborted.nodeId, 'SolNode30');
+      expect(aborted.result, MissionResult.aborted);
+    });
+
+    test('a declined trade', () {
+      final log = eeLogHeader() +
+          tradeAndAbortBlock.replaceFirst('SendResult(4)', 'SendResult(5)');
+      expect(parseEeLogText(log).single.trades.single.status,
+          TradeStatus.declined);
+    });
+
+    test('lines before any session header are ignored', () {
+      expect(parseEeLogText(junctionBlock), isEmpty);
+    });
+
+    test('two launches in one text are two sessions', () {
+      final two = parseEeLogText(eeLogHeader() +
+          junctionBlock +
+          eeLogHeader(
+              local: 'Mon Nov 30 10:00:00 2026',
+              utc: 'Mon Nov 30 14:00:00 2026'));
+      expect(
+          two.map((x) => x.id), ['2026-11-29_14-25-55', '2026-11-30_10-00-00']);
+    });
+  });
+
+  group('WarframeSession.toJson (documented schema v1)', () {
+    test('has every documented field and resolves node names', () {
+      final s =
+          parseEeLogText(fullFixtureLog(), ownAccountId: fixtureOwnId).single;
+      final j = jsonDecode(jsonEncode(s.toJson(
+          nodeInfo: (id) => id == 'SolNode23'
+              ? const SolNodeInfo(
+                  name: 'Cytherean (Venus)',
+                  missionType: 'Interception',
+                  faction: 'Corpus')
+              : null))) as Map<String, dynamic>;
+      expect(j.keys, [
+        'schemaVersion',
+        'sessionId',
+        'startedAt',
+        'endedAt',
+        'lastLineAt',
+        'player',
+        'missions',
+        'relicRewards',
+        'trades',
+      ]);
+      expect(j['schemaVersion'], 1);
+      expect(j['startedAt'], '2026-11-29T18:25:55.000Z');
+      final missions = (j['missions'] as List).cast<Map<String, dynamic>>();
+      expect(missions[2].keys, [
+        'kind',
+        'displayName',
+        'nodeId',
+        'nodeName',
+        'missionType',
+        'faction',
+        'logMissionType',
+        'elite',
+        'voidTier',
+        'levelPath',
+        'startedAt',
+        'endedAt',
+        'result',
+        'rewardsGiven',
+        'extracted',
+        'defenseWaves',
+        'rotationRewards',
+      ]);
+      expect(missions[2]['nodeName'], 'Cytherean (Venus)');
+      expect(missions[1]['nodeName'], isNull, reason: 'unknown node: raw id');
+      expect(missions[1]['nodeId'], 'EarthToVenusJunction');
+      expect(missions[0]['kind'], 'masteryTest');
+      expect((j['relicRewards'] as List).first, {
+        'at': '2026-11-29T18:34:37.516Z',
+        'item': '/Lotus/StoreItems/Types/Recipes/WarframeRecipes/'
+            'TestPrimeChassisBlueprint',
+        'accountId': fixtureOwnId,
+        'mine': true,
+        'missionIndex': 2,
+      });
+      expect((j['trades'] as List).single['status'], 'accepted');
+    });
+  });
+}
