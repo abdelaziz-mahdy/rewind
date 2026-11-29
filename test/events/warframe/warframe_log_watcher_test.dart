@@ -94,6 +94,14 @@ void main() {
     expect(events.single.meta['label'], 'VENUS JUNCTION (Earth)');
   });
 
+  test('a hub visit never clips', () async {
+    log.writeAsStringSync(eeLogHeader());
+    await watcher.pollNow();
+    append(fortunaHubBlock);
+    await watcher.pollNow();
+    expect(events, isEmpty);
+  });
+
   test('hosted squad mission clips once, labelled by its node', () async {
     log.writeAsStringSync(eeLogHeader());
     await watcher.pollNow();

@@ -15,6 +15,10 @@ enum MissionKind {
   /// A Mastery Rank test: logs `Mission Succeeded` like a mission, but is
   /// not one (no clip, no mission card).
   masteryTest,
+
+  /// A hub visit (Fortuna, Cetus...). Dropped from history unless something
+  /// mission-like happened in it; never clipped.
+  hub,
 }
 
 /// One mission inside a [WarframeSession].
@@ -258,18 +262,24 @@ class WarframeSessionTracker {
       case LoggedIn(:final name):
         s.player = name;
         _dirty = true;
-      case MissionSelected(:final nodeId, :final elite, :final voidTier):
+      case MissionSelected(
+          :final nodeId,
+          :final elite,
+          :final hub,
+          :final voidTier
+        ):
         _pick = nodeId == null && voidTier == null
             ? null
-            : _Pick(nodeId, elite, voidTier);
-      case MissionLoading(:final nodeId, :final elite):
+            : _Pick(nodeId, elite, voidTier, hub: hub);
+      case MissionLoading(:final nodeId, :final elite, :final hub):
         final open = _open;
         if (open != null && open.nodeId == null) {
           open.nodeId = nodeId;
           open.elite = elite;
+          if (hub) open.kind = MissionKind.hub;
           _dirty = true;
         } else {
-          _pick = _Pick(nodeId, elite, _pick?.voidTier);
+          _pick = _Pick(nodeId, elite, _pick?.voidTier, hub: hub);
         }
       case MissionNamed(:final name):
         final open = _open;
@@ -393,6 +403,7 @@ class WarframeSessionTracker {
       ..elite = pick?.elite ?? false
       ..voidTier = pick?.voidTier
       ..displayName = _pickName;
+    if (pick?.hub ?? false) m.kind = MissionKind.hub;
     _pickName = null;
     s.missions.add(m);
     _open = m;
@@ -425,25 +436,31 @@ class WarframeSessionTracker {
     m.endedAt ??= at;
   }
 
-  /// A level visit with no node, no mission type, no outcome and no relic
-  /// reward pointing at it.
-  bool _isEmptyVisit(WarframeMission m) =>
-      m.kind == MissionKind.mission &&
-      !_session!.relicRewards
-          .any((r) => r.missionIndex == _session!.missions.indexOf(m)) &&
-      m.nodeId == null &&
-      m.displayName == null &&
-      m.logMissionType == null &&
-      m.result == null &&
-      !m.rewardsGiven &&
-      !m.extracted &&
-      m.defenseWaves == null &&
-      m.rotationRewards == 0;
+  /// A visit that is not history: a hub where nothing mission-like
+  /// happened, or a level with no node, mission type, outcome or relic
+  /// reward pointing at it (the Dojo).
+  bool _isEmptyVisit(WarframeMission m) {
+    final index = _session!.missions.indexOf(m);
+    if (_session!.relicRewards.any((r) => r.missionIndex == index)) {
+      return false;
+    }
+    if (m.kind == MissionKind.hub) return m.result == null;
+    return m.kind == MissionKind.mission &&
+        m.nodeId == null &&
+        m.displayName == null &&
+        m.logMissionType == null &&
+        m.result == null &&
+        !m.rewardsGiven &&
+        !m.extracted &&
+        m.defenseWaves == null &&
+        m.rotationRewards == 0;
+  }
 }
 
 class _Pick {
   final String? nodeId;
   final bool elite;
   final String? voidTier;
-  const _Pick(this.nodeId, this.elite, this.voidTier);
+  final bool hub;
+  const _Pick(this.nodeId, this.elite, this.voidTier, {this.hub = false});
 }

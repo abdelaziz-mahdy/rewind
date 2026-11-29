@@ -157,6 +157,15 @@ const realDefenseBlock = '''
 1925.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// Entering Fortuna (seen live): the hub logs a pick and a mission name
+/// like a mission would.
+const fortunaHubBlock = '''
+1300.000 Net [Info]: Set squad mission: {"difficulty":0,"name":"SolarisUnitedHub1_HUB"}
+1301.000 Script [Info]: ThemedSquadOverlay.lua: Mission name: Fortuna (Venus)
+1301.500 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Venus/SolarisUnitedHub
+1400.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';

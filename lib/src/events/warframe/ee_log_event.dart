@@ -49,9 +49,12 @@ class LoggedIn extends WarframeLogEvent {
 class MissionSelected extends WarframeLogEvent {
   final String? nodeId;
   final bool elite;
+
+  /// The pick is a hub (`SolarisUnitedHub1_HUB` = Fortuna), not a mission.
+  final bool hub;
   final String? voidTier;
   const MissionSelected(super.secs,
-      {this.nodeId, this.elite = false, this.voidTier});
+      {this.nodeId, this.elite = false, this.hub = false, this.voidTier});
 }
 
 /// `Host loading {json}` / `Client loaded {json}` / `Client joining mission
@@ -60,9 +63,13 @@ class MissionSelected extends WarframeLogEvent {
 class MissionLoading extends WarframeLogEvent {
   final String nodeId;
   final bool elite;
+  final bool hub;
   final bool host;
   const MissionLoading(super.secs,
-      {required this.nodeId, required this.elite, required this.host});
+      {required this.nodeId,
+      required this.elite,
+      this.hub = false,
+      required this.host});
 }
 
 /// `Lobby::Host_StartMatch: launching level for X (<path>)` or
@@ -337,12 +344,16 @@ SessionStarted? _sessionStarted(double s, String m) {
   return SessionStarted(s, utc: utc, local: local);
 }
 
-(String, bool) _nodeAndElite(String name) {
+/// `SolNode23_EliteAlert` -> node, Steel Path flag, and whether the name is
+/// a hub (`SolarisUnitedHub1_HUB`, seen live for Fortuna).
+({String node, bool elite, bool hub}) _parseNodeName(String name) {
   final underscore = name.indexOf('_');
-  if (underscore < 0) return (name, false);
+  if (underscore < 0) return (node: name, elite: false, hub: false);
+  final suffix = name.substring(underscore + 1);
   return (
-    name.substring(0, underscore),
-    name.substring(underscore + 1) == 'EliteAlert',
+    node: name.substring(0, underscore),
+    elite: suffix == 'EliteAlert',
+    hub: suffix.toUpperCase() == 'HUB',
   );
 }
 
@@ -358,8 +369,9 @@ WarframeLogEvent? _missionSelected(double s, String m) {
     if (name is! String || name.isEmpty) {
       return MissionSelected(s, voidTier: voidTier);
     }
-    final (node, elite) = _nodeAndElite(name);
-    return MissionSelected(s, nodeId: node, elite: elite, voidTier: voidTier);
+    final n = _parseNodeName(name);
+    return MissionSelected(s,
+        nodeId: n.node, elite: n.elite, hub: n.hub, voidTier: voidTier);
   } on FormatException {
     return null;
   }
@@ -388,8 +400,9 @@ MissionLoading? _missionLoading(double s, String m) {
     final wire = jsonDecode(m.substring(start, end + 1));
     final name = wire is Map ? wire['name'] : null;
     if (name is! String || name.isEmpty) return null;
-    final (node, elite) = _nodeAndElite(name);
-    return MissionLoading(s, nodeId: node, elite: elite, host: host);
+    final n = _parseNodeName(name);
+    return MissionLoading(s,
+        nodeId: n.node, elite: n.elite, hub: n.hub, host: host);
   } on FormatException {
     return null;
   }

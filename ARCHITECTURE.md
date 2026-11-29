@@ -425,7 +425,7 @@ UTC; any field can be `null` when the log didn't say.
   "lastLineAt": "...",                   // newest line seen
   "player": "DisplayName",               // from "Logged in <name>"
   "missions": [{
-    "kind": "mission",            // "mission" | "masteryTest" (MR test: not a mission)
+    "kind": "mission",            // "mission" | "masteryTest" (MR test) | "hub" (Fortuna/Cetus; only kept if an outcome was logged there). Only "mission" clips
     "displayName": "Cytherean (Venus) - Neo Fissure", // game's own "Mission name:" line; often null when joining someone else's mission
     "nodeId": "SolNode23",        // raw id, always kept; also "ClanNode2" (Coba) or "EarthToVenusJunction"
     "nodeName": "Cytherean (Venus)", // WFCD solNodes.json; null when unknown/offline

@@ -78,6 +78,13 @@ void main() {
       expect(e.voidTier, 'VoidT2');
     });
 
+    test('squad mission pick: _HUB suffix marks a hub', () {
+      final e = classify(
+          'Set squad mission: {"difficulty":0,"name":"SolarisUnitedHub1_HUB"}',
+          channel: 'Net') as MissionSelected;
+      expect((e.nodeId, e.hub, e.elite), ('SolarisUnitedHub1', true, false));
+    });
+
     test('squad mission pick: junction name passes through', () {
       final e = classify(
           'Set squad mission: {"difficulty":0.25,"name":"EarthToVenusJunction"}',

@@ -122,6 +122,12 @@ void main() {
       expect(m.result, MissionResult.succeeded);
     });
 
+    test('a hub visit (Fortuna) is not a mission', () {
+      final s = parseEeLogText(eeLogHeader() + fortunaHubBlock + junctionBlock)
+          .single;
+      expect(s.missions.map((m) => m.displayName), ['VENUS JUNCTION (Earth)']);
+    });
+
     test('unseen start: MISSION_SCORE names the mission', () {
       final m = parseEeLogText(eeLogHeader() + unknownStartBlock)
           .single
