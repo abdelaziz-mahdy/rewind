@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 // talker_flutter re-exports talker's TalkerData/LogLevel — no separate dep.
 import 'package:talker_flutter/talker_flutter.dart';

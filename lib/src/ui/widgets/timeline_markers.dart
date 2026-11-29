@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../clip/clip_markers.dart';
 import '../format_duration.dart';

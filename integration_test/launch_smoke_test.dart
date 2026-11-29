@@ -12,7 +12,7 @@
 // thing support asks for, and its ABSENCE is what a pre-Dart launch failure
 // looks like (see tools/check_bundle_deps.dart for the static counterpart —
 // the Windows loader failure that motivated both).
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:rewind/main.dart' as app;

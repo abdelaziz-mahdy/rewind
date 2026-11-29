@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Broadcast-deck dark theme: near-black surfaces, ACHROMATIC chrome, and
 /// hue reserved entirely for machine state — see docs/superpowers/specs/

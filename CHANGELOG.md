@@ -4,6 +4,17 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **The game you're playing is at the top of Supported Games.** "Running
+  now" used to sit under the whole catalog, so adding the game you were
+  playing meant scrolling past every title you don't own. It now comes
+  first, ranked by how likely each app is to be a game (catalog titles,
+  Steam games, Windows games under CrossOver and fullscreen apps first;
+  browsers, chat and system apps last), and a running catalog game moves to
+  the top of the catalog.
+
 ## [0.2.6] - 2026-08-30
 
 ### Changed

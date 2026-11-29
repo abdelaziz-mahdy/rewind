@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../clip/clip.dart';
 import '../clip/clip_library.dart';
@@ -227,18 +227,21 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
   }
 
   /// Running apps not yet in the library and not already a catalog row —
-  /// the catalog rows above already carry their own Add/state. Probable
-  /// games first (Wine exes + catalog matches, per partitionCapturableApps),
-  /// then everything else.
+  /// the catalog rows already carry their own Add/state — ranked by how
+  /// likely each is to be a game ([rankByGameLikelihood]), so the game being
+  /// played is at the top instead of somewhere among Finder and Safari.
   List<AppInfo> _addableRunningApps(AppSettings settings) {
     final apps = widget.listApps?.call() ?? const <AppInfo>[];
     final known = settings.allConfigs.map((c) => c.gameId).toSet();
-    final grouped = partitionCapturableApps(apps);
-    return [
-      for (final a in [...grouped.games, ...grouped.others])
-        if (matchingCatalogGame(a) == null && !known.contains(gameIdForApp(a)))
-          a,
-    ];
+    return rankByGameLikelihood(
+      [
+        for (final a in apps)
+          if (matchingCatalogGame(a) == null &&
+              !known.contains(gameIdForApp(a)))
+            a,
+      ],
+      isSteamGame: (a) => _artFor(a) != null,
+    );
   }
 
   @override
@@ -251,34 +254,29 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
         final settings = widget.coordinator.settings;
         final clips = widget.library.all;
         final activeIds = widget.coordinator.activeGameIds.value;
+        // What is running comes first: it's the game you came here to add.
+        // A stable sort keeps the catalog's own order within each group.
         final rows = _buildCatalogRows();
+        final runningRows = [
+          for (final r in rows)
+            if (r.matchIds.any(activeIds.contains)) r,
+        ];
+        rows
+          ..removeWhere(runningRows.contains)
+          ..insertAll(0, runningRows);
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
           children: [
             Text('Supported Games', style: theme.textTheme.display),
-            const SizedBox(height: 4),
-            Text(
-              'Games Rewind can auto-detect out of the box.',
-              style: theme.textTheme.bodyMuted,
-            ),
-            const SizedBox(height: 16),
-            for (final row in rows)
-              _CatalogRowTile(
-                key: ValueKey('supportedGameRow:${row.gameId}'),
-                row: row,
-                state: _stateFor(row, settings, clips, activeIds),
-                onAdd: () => _addGame(row.gameId),
-                onOpen: () => widget.onOpenGame(row.gameId),
-              ),
             if (widget.listApps != null) ...[
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
               Text('Running now', style: theme.textTheme.title),
               const SizedBox(height: 4),
               Text(
-                "Playing something that isn't in the list? Add any app "
-                'running right now and Rewind will treat it as a game — '
-                'auto-detected and auto-captured next time it launches.',
+                "Add whatever you're playing right now and Rewind will "
+                'treat it as a game — auto-detected and auto-captured next '
+                'time it launches.',
                 style: theme.textTheme.bodyMuted,
               ),
               const SizedBox(height: 8),
@@ -288,7 +286,7 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         'Nothing new running — every running app is already '
-                        'in your library or the list above.',
+                        'in your library or the list below.',
                         style: theme.textTheme.bodyMuted,
                       ),
                     ),
@@ -307,7 +305,24 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
                         ),
                   ],
               },
+              const SizedBox(height: 8),
             ],
+            const SizedBox(height: 20),
+            Text('Auto-detected games', style: theme.textTheme.title),
+            const SizedBox(height: 4),
+            Text(
+              'Games Rewind can auto-detect out of the box.',
+              style: theme.textTheme.bodyMuted,
+            ),
+            const SizedBox(height: 16),
+            for (final row in rows)
+              _CatalogRowTile(
+                key: ValueKey('supportedGameRow:${row.gameId}'),
+                row: row,
+                state: _stateFor(row, settings, clips, activeIds),
+                onAdd: () => _addGame(row.gameId),
+                onOpen: () => widget.onOpenGame(row.gameId),
+              ),
             const SizedBox(height: 20),
             Text(
               'Rewind only reads official local APIs and process names — '
