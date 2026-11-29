@@ -129,6 +129,20 @@ void main() {
       expect(m.displayName, 'Fossa (Venus) - INVASION (Corpus)');
     });
 
+    test('Cetus (no json pick) after an invasion is a hub, not a mission', () {
+      final s =
+          parseEeLogText(eeLogHeader() + invasionBlock + cetusHubBlock).single;
+      expect(s.missions.map((m) => m.nodeId), ['SolNode104']);
+    });
+
+    test('the launch line beats a stale pick', () {
+      final log = eeLogHeader() +
+          hostedSquadBlock.replaceFirst('900.000 Script [Info]: Background',
+              '899.000 Net [Info]: Set squad mission: {"name":"SolNode1"}\n900.000 Script [Info]: Background');
+      final m = parseEeLogText(log).single.missions.single;
+      expect(m.nodeId, 'SolNode26');
+    });
+
     test('a hub visit (Fortuna) is not a mission', () {
       final s = parseEeLogText(eeLogHeader() + fortunaHubBlock + junctionBlock)
           .single;

@@ -86,7 +86,22 @@ class MissionLoading extends WarframeLogEvent {
 /// `FrameworkCmd::OpenLevel - <path>` (the ship itself is excluded).
 class MissionLevelOpened extends WarframeLogEvent {
   final String levelPath;
-  const MissionLevelOpened(super.secs, this.levelPath);
+
+  /// From Host_StartMatch's "launching level for <name> (": the node it
+  /// names (`SolNode26`, `CetusHub4`), its raw suffix, and whether that is
+  /// a hub (`CetusHub4_HUB`). Cetus logs no json pick at all (seen live),
+  /// so this is the only node it gets. Null for `FrameworkCmd::OpenLevel`.
+  final String? launchNodeId;
+  final String? launchVariant;
+  final bool launchHub;
+  const MissionLevelOpened(super.secs, this.levelPath,
+      {this.launchNodeId, this.launchVariant, this.launchHub = false});
+}
+
+/// `Init town game rules - hub level name: CetusHub4_HUB` (seen live): the
+/// level that just loaded is a hub.
+class HubEntered extends WarframeLogEvent {
+  const HubEntered(super.secs);
 }
 
 /// `ThemedSquadOverlay.lua: Mission name: VENUS JUNCTION (Earth)` — the
@@ -215,7 +230,16 @@ WarframeLogEvent? classifyEeLogLine(EeLogLine line) {
 
   if (m.contains('Lobby::Host_StartMatch: launching level for ')) {
     final path = _hostStartPath(m);
-    return path == null ? null : MissionLevelOpened(s, path);
+    if (path == null) return null;
+    final launch = _launchName(m);
+    final n = launch == null ? null : _parseNodeName(launch);
+    return MissionLevelOpened(s, path,
+        launchNodeId: n?.node,
+        launchVariant: n?.variant,
+        launchHub: n?.hub ?? false);
+  }
+  if (m.contains('Init town game rules - hub level name:')) {
+    return HubEntered(s);
   }
   const openLevel = 'FrameworkCmd::OpenLevel - ';
   if (m.startsWith(openLevel)) {
@@ -395,6 +419,13 @@ WarframeLogEvent? _missionSelected(double s, String m) {
   } on FormatException {
     return null;
   }
+}
+
+String? _launchName(String m) {
+  final after = m.substring(m.indexOf('launching level for ') + 20);
+  final open = after.indexOf(' (');
+  final name = (open < 0 ? after : after.substring(0, open)).trim();
+  return name.isEmpty ? null : name;
 }
 
 String? _hostStartPath(String m) {

@@ -123,6 +123,18 @@ void main() {
           isNull);
     });
 
+    test('launch line names the node; hub level name marks a hub', () {
+      final e = classify('ThemedSquadOverlay.lua: Lobby::Host_StartMatch: '
+          'launching level for CetusHub4_HUB (/Lotus/Levels/Proc/'
+          'CivilianHubs/OstronTown)') as MissionLevelOpened;
+      expect((e.launchNodeId, e.launchHub, e.levelPath),
+          ('CetusHub4', true, '/Lotus/Levels/Proc/CivilianHubs/OstronTown'));
+      expect(
+          classify('Init town game rules - hub level name: CetusHub4_HUB',
+              channel: 'Game'),
+          isA<HubEntered>());
+    });
+
     test('mission name, game rules and mission type', () {
       expect(
           (classify('ThemedSquadOverlay.lua: Mission name: VENUS JUNCTION '

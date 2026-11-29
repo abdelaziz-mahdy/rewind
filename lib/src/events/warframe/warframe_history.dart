@@ -309,15 +309,39 @@ class WarframeSessionTracker {
           (_open ?? _openMission(at)).kind = MissionKind.masteryTest;
           _dirty = true;
         }
-      case MissionLevelOpened(:final levelPath):
+      case MissionLevelOpened(
+          :final levelPath,
+          :final launchNodeId,
+          :final launchVariant,
+          :final launchHub
+        ):
         // Host_StartMatch and FrameworkCmd::OpenLevel both fire for one
         // launch, with the same path: that is the same mission. A
         // different path is a new level (Dojo, then a mission from it).
         final open = _open;
-        if (open != null && open.levelPath == levelPath) break;
-        if (open != null) _closeOpen(at);
-        _openMission(at).levelPath = levelPath;
+        final WarframeMission m;
+        if (open != null && open.levelPath == levelPath) {
+          m = open;
+        } else {
+          if (open != null) _closeOpen(at);
+          m = _openMission(at)..levelPath = levelPath;
+        }
+        // The launch line names what is ACTUALLY loading; a pick that
+        // disagrees is stale and loses.
+        if (launchNodeId != null && m.nodeId != launchNodeId) {
+          m
+            ..nodeId = launchNodeId
+            ..variant = launchVariant
+            ..elite = launchVariant == 'EliteAlert';
+        }
+        if (launchHub) m.kind = MissionKind.hub;
         _dirty = true;
+      case HubEntered():
+        final open = _open;
+        if (open != null && open.result == null) {
+          open.kind = MissionKind.hub;
+          _dirty = true;
+        }
       case MissionNodeHint(:final nodeId, :final missionType):
         // Fills gaps only: the open mission (or, right after it ended
         // without a node, the last one) keeps anything already known.

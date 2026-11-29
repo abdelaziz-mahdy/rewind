@@ -175,6 +175,21 @@ const invasionBlock = '''
 1595.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// Entering Cetus (seen live): NO json pick, an empty `Set squad mission`
+/// after the launch, and a consumables line typed MT_PVP. Follows an
+/// invasion, whose pick must not leak in.
+const cetusHubBlock = '''
+1600.000 Script [Info]: ThemedSquadOverlay.lua: Mission name: Cetus (Earth)
+1600.100 Script [Info]: ThemedSquadOverlay.lua: Lobby::Host_StartMatch: launching level for CetusHub4_HUB (/Lotus/Levels/Proc/CivilianHubs/OstronTown)
+1600.200 Net [Info]: MatchingServiceWeb::OnSquadSendLoadMission - sending LOAD_LEVEL to squad. Team id=255, from lobby=1, to all players=1, hub: CetusHub4_HUB
+1600.300 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/CivilianHubs/OstronTown
+1602.000 Game [Info]: Init town game rules - hub level name: CetusHub4_HUB
+1602.100 Net [Info]: Set squad mission: 
+1602.200 Script [Info]: Hub.lua: Location CetusHub4
+1603.000 Sys [Info]: SyncAutoPopulatedConsumables for mission MT_PVP with location CetusHub4
+1700.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';

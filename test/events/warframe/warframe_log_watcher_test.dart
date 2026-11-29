@@ -97,7 +97,7 @@ void main() {
   test('a hub visit never clips', () async {
     log.writeAsStringSync(eeLogHeader());
     await watcher.pollNow();
-    append(fortunaHubBlock);
+    append(fortunaHubBlock + cetusHubBlock);
     await watcher.pollNow();
     expect(events, isEmpty);
   });
