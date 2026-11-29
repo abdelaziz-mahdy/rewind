@@ -10,6 +10,7 @@ import '../app_version.dart';
 import '../clip/clip.dart';
 import '../clip/clip_library.dart';
 import '../clip/clips_dir.dart';
+import '../events/warframe_log_watcher.dart' show warframeGameId;
 import '../events/game_catalog.dart'
     show derivedDisplayNameFor, isGameRenameable;
 import '../events/game_event.dart';
@@ -2634,6 +2635,11 @@ class _GameSettingsPageState extends State<_GameSettingsPage> {
             ],
           ),
         ),
+        if (entry.gameId == warframeGameId) ...[
+          _sectionDivider(context),
+          _WarframeLogSettings(
+              settings: widget.settings, onChanged: widget.onChanged),
+        ],
         _sectionDivider(context),
         _FieldRow(
           label: 'Buffer length',
@@ -3323,6 +3329,121 @@ const double _hotkeyFieldWidth = 300;
 /// Fixed so an empty field and a filled one are the same size — see the
 /// note in [_LimitFieldRow].
 const double _limitFieldHeight = 40;
+
+/// Warframe's two log settings: the player's own account id (EE.log names
+/// every squad member's relic pick by id and never prints yours, so without
+/// it relic rewards never auto-clip) and whether to keep raw EE.log copies.
+/// Kept to these two on purpose — see `WarframeLogWatcher`.
+class _WarframeLogSettings extends StatefulWidget {
+  final AppSettings settings;
+  final Future<void> Function(AppSettings) onChanged;
+
+  const _WarframeLogSettings({required this.settings, required this.onChanged});
+
+  @override
+  State<_WarframeLogSettings> createState() => _WarframeLogSettingsState();
+}
+
+class _WarframeLogSettingsState extends State<_WarframeLogSettings> {
+  late final TextEditingController _idController =
+      TextEditingController(text: widget.settings.warframeAccountId ?? '');
+  final FocusNode _idFocus = FocusNode();
+  String? _idError;
+
+  static final _accountId = RegExp(r'^[0-9a-f]{24}$');
+
+  @override
+  void initState() {
+    super.initState();
+    _idFocus.addListener(() {
+      if (!_idFocus.hasFocus) _commitId();
+    });
+  }
+
+  @override
+  void dispose() {
+    _idController.dispose();
+    _idFocus.dispose();
+    super.dispose();
+  }
+
+  void _commitId() {
+    final value = _idController.text.trim().toLowerCase();
+    if (value.isNotEmpty && !_accountId.hasMatch(value)) {
+      setState(() => _idError = 'An account id is 24 characters, 0-9 and a-f.');
+      return;
+    }
+    setState(() => _idError = null);
+    final next = value.isEmpty ? null : value;
+    if (next == widget.settings.warframeAccountId) return;
+    widget.settings.warframeAccountId = next;
+    widget.onChanged(widget.settings);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return _SettingsSection(
+      title: 'Warframe log',
+      description: 'Rewind reads the EE.log Warframe writes, and saves each '
+          'session\'s missions, relic rewards and trades on this computer.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TextFieldRow(
+            label: 'Your account id',
+            footnote: _idError ??
+                'Needed to clip YOUR relic reward: the log lists every '
+                    'squad member\'s pick by account id. Stays on this '
+                    'computer.',
+            field: TextField(
+              key: const ValueKey('warframeAccountIdField'),
+              controller: _idController,
+              focusNode: _idFocus,
+              style: Theme.of(context).textTheme.numeral,
+              onSubmitted: (_) => _idFocus.unfocus(),
+            ),
+          ),
+          _ToggleRow(
+            label: 'Keep raw Warframe logs',
+            hint: 'The game deletes its log at every launch. A compressed '
+                'copy (about 0.5 MB a session) lets Rewind re-read old '
+                'sessions later. Never uploaded.',
+            switchKey: const ValueKey('keepWarframeRawLogsSwitch'),
+            value: s.keepWarframeRawLogs,
+            onChanged: (v) {
+              setState(() => s.keepWarframeRawLogs = v);
+              widget.onChanged(s);
+            },
+          ),
+          if (s.keepWarframeRawLogs)
+            _FieldRow(
+              label: 'Keep',
+              stretch: false,
+              control: DropdownButton<int>(
+                key: const ValueKey('warframeRawLogKeepDropdown'),
+                value:
+                    const [10, 30, 100].contains(s.warframeRawLogKeepSessions)
+                        ? s.warframeRawLogKeepSessions
+                        : 30,
+                items: const [
+                  DropdownMenuItem(value: 10, child: Text('Last 10 sessions')),
+                  DropdownMenuItem(value: 30, child: Text('Last 30 sessions')),
+                  DropdownMenuItem(
+                      value: 100, child: Text('Last 100 sessions')),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => s.warframeRawLogKeepSessions = v);
+                  widget.onChanged(s);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// A field row: a short left-aligned label, then [control] immediately after
 /// at a shared left edge — for dropdowns/segmented controls, as opposed to
