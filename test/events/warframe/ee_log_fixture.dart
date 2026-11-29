@@ -1,0 +1,97 @@
+/// Synthetic EE.log content for the Warframe tests.
+///
+/// Line SHAPES match a real log (channels, levels, message prefixes); every
+/// name and id is made up. Never paste a real log in here: real logs carry
+/// the player's name and squadmates' account ids, and this repo is public.
+library;
+
+const fixturePlayer = 'TestTenno';
+const fixtureOwnId = '0123456789abcdef01234567';
+const fixtureSquadId = 'fedcba9876543210fedcba98';
+
+/// The opening of a launch: header lines up to and including login.
+String eeLogHeader(
+        {String local = 'Sun Nov 29 14:25:55 2026',
+        String utc = 'Sun Nov 29 18:25:55 2026'}) =>
+    '''
+0.475 Sys [Diag]: Process Command-line: -windowMode:2 -cluster:public -language:en
+0.475 Sys [Diag]: Build Label: 2026.10.28.09.54 Retail Windows x64 [Stripped]
+0.484 Sys [Diag]: Current time: $local [UTC: $utc]
+0.484 Sys [Diag]: Current directory: Z:\\Games\\Warframe\\Tools
+8.595 Game [Info]: ServerFramework:OpenLevel - /Lotus/Levels/Proc/PlayerShip/AeAg.lp
+16.938 Sys [Info]: Logged in $fixturePlayer
+18.319 Script [Info]: Background.lua: EliteAlertMission at SolNode130 (Mercury - Lares)
+''';
+
+/// A Dojo visit with a Mastery Rank test inside it (logs "Mission
+/// Succeeded" but is not a mission), then the ship.
+const masteryTestBlock = '''
+89.412 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Tenno/DojoTwo.level
+92.627 Sys [Info]: Loading game rules: LotusRankUpGameRules
+93.370 Game [Info]: OnStateStarted, mission type=MT_MASTERY
+168.936 Script [Info]: EndOfMatch.lua: Mission Succeeded
+168.936 Script [Info]: EndOfMatch.lua: EndOfMatch.lua: GiveMissionRewards. success=true
+171.943 Net [Info]: Set squad mission:
+171.943 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+/// A junction: non-SolNode name, friendly title line, success.
+const junctionBlock = '''
+219.299 Net [Info]: Set squad mission: {"difficulty":0.25,"name":"EarthToVenusJunction"}
+224.201 Script [Info]: ThemedSquadOverlay.lua: Mission name: VENUS JUNCTION (Earth)
+224.201 Script [Info]: ThemedSquadOverlay.lua: Host loading {"difficulty":0.25,"name":"EarthToVenusJunction"} with MissionInfo:
+224.202 Script [Info]: ThemedSquadOverlay.lua: Lobby::Host_StartMatch: launching level for EarthToVenusJunction (/Lotus/Levels/Proc/Hub/TennoJunctionProcLevel)
+224.202 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Hub/TennoJunctionProcLevel
+226.919 Sys [Info]: Loading game rules: LotusGameRules
+227.908 Game [Info]: OnStateStarted, mission type=MT_JUNCTION
+293.774 Script [Info]: EndOfMatch.lua: Mission Succeeded
+293.774 Script [Info]: EndOfMatch.lua: EndOfMatch.lua: GiveMissionRewards. success=true
+298.814 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+/// A void fissure defense with waves, a rotation reward, extraction and
+/// relic picks for the player AND a squadmate.
+const fissureBlock = '''
+400.000 Net [Info]: Set squad mission: {"difficulty":0.5,"voidTier":"VoidT2","name":"SolNode23_ActiveMission"}
+401.000 Script [Info]: ThemedSquadOverlay.lua: Mission name: Cytherean (Venus) - Neo Fissure
+401.500 Script [Info]: ThemedSquadOverlay.lua: Lobby::Host_StartMatch: launching level for SolNode23 (/Lotus/Levels/Proc/Corpus/CorpusShipDefense)
+401.500 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Corpus/CorpusShipDefense
+405.000 Game [Info]: OnStateStarted, mission type=MT_DEFENSE
+410.000 Script [Info]: WaveDefend.lua: Starting wave 1
+450.000 Script [Info]: WaveDefend.lua: Starting wave 2
+490.000 Script [Info]: Created /Lotus/Interface/DefenseReward.swf
+520.000 Script [Info]: ExtractionTimer.lua: EOM: All players extracting
+521.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+522.000 Script [Info]: VoidProjections: OpenVoidProjectionRewardScreen
+523.000 Script [Info]: VoidProjections: $fixtureOwnId gets reward /Lotus/StoreItems/Types/Recipes/WarframeRecipes/TestPrimeChassisBlueprint
+523.100 Script [Info]: VoidProjections: $fixtureSquadId gets reward /Lotus/StoreItems/Types/Items/MiscItems/OrokinCell
+525.000 Script [Info]: EndOfMatch.lua: EndOfMatch.lua: GiveMissionRewards. success=true
+530.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+/// A multi-line trade confirmation (continuation lines carry no header),
+/// accepted, then an aborted mission.
+const tradeAndAbortBlock = '''
+600.000 Script [Info]: Dialog.lua: Dialog::CreateOkCancel(description=Are you sure you want to accept this trade? You are offering
+Forma Blueprint x 2
+and will receive from TestTrader\uE000 the following:
+Platinum x 45
+, title= leftItem=/Menu/Confirm_Item_Ok, rightItem=/Menu/Confirm_Item_Cancel)
+601.000 Script [Info]: Dialog.lua: Dialog::SendResult(4)
+700.000 Net [Info]: Set squad mission: {"difficulty":0.3,"name":"SolNode30"}
+701.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Grineer/GrineerForestExterminate
+705.000 Script [Info]: TopMenu.lua: Abort: mission ended by user
+706.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+const shutdownBlock = '''
+800.000 Sys [Info]: Main Shutdown Complete.
+''';
+
+String fullFixtureLog() =>
+    eeLogHeader() +
+    masteryTestBlock +
+    junctionBlock +
+    fissureBlock +
+    tradeAndAbortBlock +
+    shutdownBlock;
