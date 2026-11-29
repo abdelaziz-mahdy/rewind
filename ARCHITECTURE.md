@@ -426,8 +426,8 @@ UTC; any field can be `null` when the log didn't say.
   "player": "DisplayName",               // from "Logged in <name>"
   "missions": [{
     "kind": "mission",            // "mission" | "masteryTest" (MR test: not a mission)
-    "displayName": "Cytherean (Venus) - Neo Fissure", // game's own "Mission name:" line
-    "nodeId": "SolNode23",        // raw id, always kept; junctions look like "EarthToVenusJunction"
+    "displayName": "Cytherean (Venus) - Neo Fissure", // game's own "Mission name:" line; often null when joining someone else's mission
+    "nodeId": "SolNode23",        // raw id, always kept; also "ClanNode2" (Coba) or "EarthToVenusJunction"
     "nodeName": "Cytherean (Venus)", // WFCD solNodes.json; null when unknown/offline
     "missionType": "Interception",   // WFCD type for the node
     "faction": "Corpus",             // WFCD enemy

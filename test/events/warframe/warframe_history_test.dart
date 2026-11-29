@@ -94,6 +94,22 @@ void main() {
       expect(m.result, MissionResult.succeeded);
     });
 
+    test('client join: node from the pick, no display name', () {
+      final m = parseEeLogText(eeLogHeader() + clientJoinBlock)
+          .single
+          .missions
+          .single;
+      expect(m.nodeId, 'SolNode75');
+      expect(m.displayName, isNull);
+      expect(m.result, MissionResult.succeeded);
+    });
+
+    test('ClanNode ids are kept as the node', () {
+      final m =
+          parseEeLogText(eeLogHeader() + clanNodeBlock).single.missions.single;
+      expect((m.nodeId, m.displayName), ('ClanNode2', 'Coba (Earth)'));
+    });
+
     test('unseen start: MISSION_SCORE names the mission', () {
       final m = parseEeLogText(eeLogHeader() + unknownStartBlock)
           .single

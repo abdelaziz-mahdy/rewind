@@ -111,6 +111,27 @@ const unknownStartBlock = '''
 1003.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// Joining someone else's mission through public matchmaking: no
+/// `Mission name:`, no Host loading/Host_StartMatch, no level line of our
+/// own. Only the pick and the score name it.
+const clientJoinBlock = '''
+1100.000 Net [Info]: Set squad mission: {"difficulty":0.3,"name":"SolNode75"}
+1110.000 Sys [Info]: client received full cache!
+1111.000 Net [Info]: NAT bound for client to 192.0.2.10:4955
+1180.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+1180.100 Sys [Info]: MISSION_SCORE SolNode75 0x00054321
+1185.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+/// A Dark Sector style ClanNode id for a normal star-chart mission.
+const clanNodeBlock = '''
+1200.000 Net [Info]: Set squad mission: {"difficulty":0.3,"name":"ClanNode2"}
+1201.000 Script [Info]: ThemedSquadOverlay.lua: Mission name: Coba (Earth)
+1201.500 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Infestation/InfestedDefense
+1290.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+1295.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';

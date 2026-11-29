@@ -103,6 +103,36 @@ void main() {
     expect(events.single.meta['nodeId'], 'SolNode26');
   });
 
+  test('client join: label falls back to the WFCD node name', () async {
+    final w = WarframeLogWatcher(
+      settings: settings,
+      store: store,
+      solNodes: SolNodes(
+          cacheDir: store.root,
+          fetchText: (_) async =>
+              '{"SolNode75":{"value":"Cervantes (Earth)","type":"Sabotage"},'
+              '"ClanNode2":{"value":"Coba (Earth)","type":"Dark Sector Defense"}}'),
+      lister: lister,
+      locateLog: () => log.path,
+      pollInterval: const Duration(hours: 1),
+    );
+    final got = <GameEvent>[];
+    w.events().listen(got.add);
+    log.writeAsStringSync(eeLogHeader());
+    await w.pollNow();
+    for (var i = 0; i < 5; i++) {
+      await settle(); // let the node names load
+    }
+    append(clientJoinBlock);
+    await w.pollNow();
+    expect(got.single.meta['label'], 'Cervantes (Earth)');
+    await w.stop();
+    final h = history('2026-11-29_14-25-55');
+    final m = (h['missions'] as List).single as Map;
+    expect(
+        (m['nodeName'], m['missionType']), ('Cervantes (Earth)', 'Sabotage'));
+  });
+
   test('relic reward: silent without an account id, emits with yours',
       () async {
     log.writeAsStringSync(eeLogHeader());
