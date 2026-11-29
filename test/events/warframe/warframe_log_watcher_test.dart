@@ -94,6 +94,18 @@ void main() {
     expect(events.single.meta['label'], 'VENUS JUNCTION (Earth)');
   });
 
+  test('client join from a hub clips, labelled by the game title', () async {
+    log.writeAsStringSync(eeLogHeader());
+    await watcher.pollNow();
+    append(cetusHubBlock.replaceAll(
+            RegExp(r'^.*PlayerShip.*\n', multiLine: true), '') +
+        clientFromHubBlock);
+    await watcher.pollNow();
+    expect(events.map((e) => e.kind), [GameEventKind.missionComplete]);
+    expect(events.single.meta['nodeId'], 'SolNode17');
+    expect(events.single.meta['label'], 'Proteus (Neptune) - Nightmare');
+  });
+
   test('a hub visit never clips', () async {
     log.writeAsStringSync(eeLogHeader());
     await watcher.pollNow();

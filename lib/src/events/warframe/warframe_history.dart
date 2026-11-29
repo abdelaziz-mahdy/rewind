@@ -283,6 +283,10 @@ class WarframeSessionTracker {
           :final hub,
           :final variant
         ):
+        // Loading a mission while sitting in a hub (Cetus, then a client
+        // join, seen live) leaves the hub: close it, so neither its node
+        // nor a win logged before any level line lands on the hub.
+        if (_open?.kind == MissionKind.hub && !hub) _closeOpen(at);
         final open = _open;
         if (open != null && open.nodeId == null) {
           open.nodeId = nodeId;

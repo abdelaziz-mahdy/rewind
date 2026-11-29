@@ -440,7 +440,10 @@ MissionLoading? _missionLoading(double s, String m) {
   final host = m.contains('ThemedSquadOverlay.lua: Host loading ');
   if (!host &&
       !m.contains('Client loaded ') &&
-      !m.contains('Client joining mission in-progress: ')) {
+      !m.contains('Client joining mission in-progress: ') &&
+      // A client joining through matchmaking (seen live): the only line
+      // naming the node. No player names on it.
+      !m.contains('received LOAD_LEVEL message mission=')) {
     return null;
   }
   final start = m.indexOf('{');

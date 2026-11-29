@@ -135,6 +135,36 @@ void main() {
       expect(s.missions.map((m) => m.nodeId), ['SolNode104']);
     });
 
+    test('hub, then a client join: the hub node never leaks in', () {
+      final hubOpen = cetusHubBlock.split('\n')
+        ..removeWhere((l) => l.contains('PlayerShip')); // still in Cetus
+      for (final withLevel in [true, false]) {
+        final join = withLevel
+            ? clientFromHubBlock
+            : clientFromHubBlock
+                .split('\n')
+                .where((l) => !l.contains('CorpusShipSpy'))
+                .join('\n');
+        final m = parseEeLogText(eeLogHeader() + hubOpen.join('\n') + join)
+            .single
+            .missions
+            .single;
+        expect((
+          m.kind,
+          m.nodeId,
+          m.variant,
+          m.displayName,
+          m.result
+        ), (
+          MissionKind.mission,
+          'SolNode17',
+          'Nightmare',
+          'Proteus (Neptune) - Nightmare',
+          MissionResult.succeeded,
+        ), reason: 'withLevel: $withLevel');
+      }
+    });
+
     test('the launch line beats a stale pick', () {
       final log = eeLogHeader() +
           hostedSquadBlock.replaceFirst('900.000 Script [Info]: Background',

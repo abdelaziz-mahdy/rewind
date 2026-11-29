@@ -190,6 +190,18 @@ const cetusHubBlock = '''
 1700.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// Joining another player's mission from inside a hub (seen live): no
+/// pick, no host lines; the name line comes BEFORE the json, which only
+/// arrives in a received LOAD_LEVEL. The host's address is a doc IP.
+const clientFromHubBlock = '''
+8006.502 Script [Info]: ThemedSquadOverlay.lua: Mission name: Proteus (Neptune) - Nightmare
+8006.806 Net [Info]: MatchingServiceWeb::ProcessSquadMessage received LOAD_LEVEL message mission={"difficulty":1,"name":"SolNode17_Nightmare"} teamId=255, hub: , flags: 0
+8006.807 Game [Info]: HandleSquadMessage from 192.0.2.20:4990 LOAD_LEVEL (host: 0)
+8010.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Corpus/CorpusShipSpy
+8100.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+8105.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';
