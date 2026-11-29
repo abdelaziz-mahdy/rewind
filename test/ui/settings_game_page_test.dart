@@ -70,6 +70,67 @@ void main() {
         .reset();
   });
 
+  group('Warframe log settings', () {
+    const warframe = GameEntry(
+      gameId: 'app:warframe',
+      displayName: 'Warframe',
+      detection: {DetectionMethod.processWatch},
+      processMatch: 'Warframe.x64',
+      active: false,
+      clipCount: 0,
+      totalSizeBytes: 0,
+    );
+
+    testWidgets('only on Warframe; saves a valid account id, rejects junk',
+        (t) async {
+      final settings = AppSettings();
+      var saves = 0;
+      await t.pumpWidget(_app(SettingsScreen(
+        settings: settings,
+        onChanged: (_) async => saves++,
+        displays: const [],
+        gameEntries: const [warframe],
+        initialGameId: 'app:warframe',
+      )));
+      await t.pump(const Duration(milliseconds: 300));
+      final field = find.byKey(const ValueKey('warframeAccountIdField'));
+      expect(field, findsOneWidget);
+      expect(find.byKey(const ValueKey('keepWarframeRawLogsSwitch')),
+          findsOneWidget);
+
+      await t.enterText(field, 'not-an-id');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      expect(settings.warframeAccountId, isNull);
+      expect(find.textContaining('24 characters'), findsOneWidget);
+
+      await t.enterText(field, ' 0123456789ABCDEF01234567 ');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      expect(settings.warframeAccountId, '0123456789abcdef01234567');
+      expect(saves, greaterThan(0));
+
+      await t.tap(find.byKey(const ValueKey('keepWarframeRawLogsSwitch')));
+      await t.pump();
+      expect(settings.keepWarframeRawLogs, isFalse);
+      expect(find.byKey(const ValueKey('warframeRawLogKeepDropdown')),
+          findsNothing);
+    });
+
+    testWidgets('absent for other games', (t) async {
+      await t.pumpWidget(_app(SettingsScreen(
+        settings: AppSettings(),
+        onChanged: (_) async {},
+        displays: const [],
+        gameEntries: const [_valorant],
+        initialGameId: 'valorant',
+      )));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(
+          find.byKey(const ValueKey('warframeAccountIdField')), findsNothing);
+    });
+  });
+
   group('MY GAMES sidebar', () {
     testWidgets('is absent when gameEntries is empty', (t) async {
       await t.pumpWidget(_app(SettingsScreen(

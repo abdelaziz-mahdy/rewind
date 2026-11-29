@@ -51,6 +51,16 @@ List<EventGroupSpec> _leagueEventGroups() => const [
       (label: 'MATCH', kinds: matchEvents),
     ];
 
+/// Warframe's auto-clip toggles (see `WarframeLogWatcher`).
+const List<GameEventKind> warframeMissionEvents = [
+  GameEventKind.missionComplete,
+  GameEventKind.relicReward,
+];
+
+List<EventGroupSpec> _warframeEventGroups() => const [
+      (label: 'MISSION', kinds: warframeMissionEvents),
+    ];
+
 List<EventGroupSpec> _noEventGroups() => const [];
 
 MatchPresentation? _noPresentation({DDragon? ddragon}) => null;
@@ -186,6 +196,14 @@ final List<GameDescriptor> gameDescriptors = [
     // Riot's explicit "art assets OK, logos not" policy) — stay
     // conservative and never surface the real, OS-extracted app icon.
     usesOfficialLogo: false,
+  ),
+  // Registered for its event groups: EE.log gives Warframe a real event
+  // feed (`WarframeLogWatcher`), unlike the process-only catalog games.
+  const GameDescriptor(
+    primaryGameId: 'app:warframe',
+    mergedGameIds: {'app:warframe'},
+    displayName: 'Warframe',
+    eventGroups: _warframeEventGroups,
   ),
 ];
 

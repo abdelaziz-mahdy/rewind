@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'crossover_bottles.dart';
+
 /// One Steam account found in a local `loginusers.vdf` -- Steam's own
 /// account cache, rewritten on every login/logout of the Steam client
 /// itself (nothing to do with the Web API `SteamAchievementWatcher` polls).
@@ -122,21 +124,11 @@ Future<List<SteamAccountEntry>> locateSteamAccounts({
 /// child of `~/Library/Application Support/CrossOver/Bottles/`, one
 /// candidate path per bottle; a missing Bottles dir (no CrossOver
 /// installed) just yields no candidates.
-List<String> globCrossOverBottleVdfPaths(String homeDir) {
-  final bottlesDir = Directory(p.join(
-      homeDir, 'Library', 'Application Support', 'CrossOver', 'Bottles'));
-  if (!bottlesDir.existsSync()) return const [];
-  try {
-    return bottlesDir
-        .listSync()
-        .whereType<Directory>()
-        .map((bottle) => p.join(bottle.path, 'drive_c', 'Program Files (x86)',
-            'Steam', 'config', 'loginusers.vdf'))
-        .toList();
-  } catch (_) {
-    return const [];
-  }
-}
+List<String> globCrossOverBottleVdfPaths(String homeDir) => [
+      for (final bottle in listCrossOverBottles(homeDir))
+        p.join(bottle, 'drive_c', 'Program Files (x86)', 'Steam', 'config',
+            'loginusers.vdf'),
+    ];
 
 /// Reads a file's contents for [locateSteamAccounts]' `readFile` wiring,
 /// returning null (never throwing) when it doesn't exist or can't be read.
@@ -279,21 +271,10 @@ Future<List<SteamTree>> locateSteamTrees({
 /// itself. Listed separately (rather than deriving one from the other)
 /// because the two need different suffixes and there's no shared caller
 /// that would benefit from factoring them together (YAGNI).
-List<String> globCrossOverBottleSteamRoots(String homeDir) {
-  final bottlesDir = Directory(p.join(
-      homeDir, 'Library', 'Application Support', 'CrossOver', 'Bottles'));
-  if (!bottlesDir.existsSync()) return const [];
-  try {
-    return bottlesDir
-        .listSync()
-        .whereType<Directory>()
-        .map((bottle) =>
-            p.join(bottle.path, 'drive_c', 'Program Files (x86)', 'Steam'))
-        .toList();
-  } catch (_) {
-    return const [];
-  }
-}
+List<String> globCrossOverBottleSteamRoots(String homeDir) => [
+      for (final bottle in listCrossOverBottles(homeDir))
+        p.join(bottle, 'drive_c', 'Program Files (x86)', 'Steam'),
+    ];
 
 /// The real, this-machine wiring of [locateSteamTrees] -- what
 /// [SteamStatsWatcher] uses by default. Mirrors

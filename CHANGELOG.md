@@ -4,6 +4,21 @@ All notable changes to Rewind are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Warframe support.** Rewind reads the log Warframe writes for you
+  (`EE.log`, on Windows and under CrossOver on macOS) and auto-clips each
+  mission you complete. Mastery Rank tests don't count. Enter your account
+  id on Warframe's game page to also clip your own relic reward. Each play
+  session is saved as a readable history of missions, relic rewards and
+  trades, with an optional compressed copy of the raw log (on by default,
+  last 30 sessions). It all stays on your computer.
+
+### Changed
+- **Warframe added earlier through "Add game" joins the built-in entry.**
+  Its settings and clips move over, so it shows as one game.
+
 ## [0.2.7] - 2026-11-29
 
 ### Fixed

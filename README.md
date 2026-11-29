@@ -106,6 +106,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 | League of Legends | Live Client Data API (`127.0.0.1:2999`) — official, read-only, anti-cheat safe | Planned (v0.2) |
 | Any Steam game | Local read-only stats-cache files Steam's own client writes (`appcache/stats/`) — achievement unlocks, no key/network needed | Shipped |
 | VALORANT | Manual hotkey capture only, permanently — **Windows-only** (Vanguard blocks all VM/CrossOver capture paths), and Riot's developer policy restricts real-time match data | Planned (v0.1) |
+| Warframe | Warframe's own `EE.log` (official on-disk log, read-only) — auto-clips a succeeded mission (never a Mastery test) and, with your account id set, your relic reward; keeps a local per-session history of missions, relic rewards and trades. Windows native, **macOS via CrossOver** | Shipped (unreleased) |
 | Marvel Rivals | Manual hotkey capture only — no sanctioned event source (no public API, encrypted logs); Windows native, **macOS via CrossOver** | Planned (v0.1) |
 | Any game (incl. MECCHA CHAMELEON & other mech/action titles) | Manual hotkey capture — always safe | Planned (v0.1) |
 | More titles | Per-game integrations (sanctioned sources only) | Future |
