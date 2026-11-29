@@ -209,6 +209,8 @@ class WarframeSessionTracker {
   WarframeMission? _open;
   _Pick? _pick;
   String? _pickName;
+  DateTime? _lastRotationAt;
+  static const _rotationDedupe = Duration(seconds: 10);
   bool _dirty = false;
 
   WarframeSession? get session => _session;
@@ -340,6 +342,11 @@ class WarframeSessionTracker {
         if (wave > (m.defenseWaves ?? 0)) m.defenseWaves = wave;
         _dirty = true;
       case RotationReward():
+        // One reward screen can log more than one marker (the swf load and
+        // the HUD showing it): count markers seconds apart as one.
+        final last = _lastRotationAt;
+        _lastRotationAt = at;
+        if (last != null && at.difference(last) < _rotationDedupe) break;
         (_open ?? _openMission(at)).rotationRewards++;
         _dirty = true;
       case RelicRewardLine(:final accountId, :final item):

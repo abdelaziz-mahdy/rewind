@@ -110,6 +110,18 @@ void main() {
       expect((m.nodeId, m.displayName), ('ClanNode2', 'Coba (Earth)'));
     });
 
+    test('real Defense run: waves, one reward screen counted once', () {
+      final m = parseEeLogText(eeLogHeader() + realDefenseBlock)
+          .single
+          .missions
+          .single;
+      expect(m.nodeId, 'SolNode26');
+      expect(m.defenseWaves, 9);
+      expect(m.rotationRewards, 1,
+          reason: 'swf load + HudVis are the same screen');
+      expect(m.result, MissionResult.succeeded);
+    });
+
     test('unseen start: MISSION_SCORE names the mission', () {
       final m = parseEeLogText(eeLogHeader() + unknownStartBlock)
           .single

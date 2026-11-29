@@ -132,6 +132,31 @@ const clanNodeBlock = '''
 1295.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// A real Defense run's shape (2026-11-29): waves logged as "Defense wave:
+/// N", ONE reward screen (after wave 3, shown via DefenseReward.lua HudVis),
+/// and no wave line for the final wave before success. Squadmate names in
+/// the original transmissions are not reproduced.
+const realDefenseBlock = '''
+1198.000 Net [Info]: Set squad mission: {"difficulty":0.25,"name":"SolNode26"}
+1198.500 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Grineer/GrineerForestDefense
+1198.814 Script [Info]: WaveDefend.lua: Defense: Starting defense waves
+1204.851 Script [Info]: WaveDefend.lua: Defense wave: 1
+1266.740 Script [Info]: WaveDefend.lua: Defense wave: 2
+1334.885 Script [Info]: WaveDefend.lua: Defense wave: 3
+1410.953 Sys [Info]: TRANSMISSION: Received Transmission: /Lotus/Sounds/Lotus/CorpusOutpost/Defense/LotusDefenseGameContinuePromptTrans
+1410.955 Script [Info]: Created /Lotus/Interface/DefenseReward.swf
+1410.960 Script [Info]: DefenseReward.lua: DBG: HudVis 1
+1411.000 Sys [Error]: SetCallbacks on unknown clip: 'Rewards.Element.Btn'
+1425.969 Script [Info]: DefenseReward.lua: DefenseReward::TransitionOut
+1432.163 Script [Info]: WaveDefend.lua: Defense wave: 4
+1503.000 Script [Info]: WaveDefend.lua: Defense wave: 5
+1821.000 Script [Info]: WaveDefend.lua: Defense wave: 9
+1916.279 Script [Info]: EndOfMatch.lua: Mission Succeeded
+1916.279 Script [Info]: EndOfMatch.lua: EndOfMatch.lua: GiveMissionRewards. success=true
+1920.000 Sys [Info]: EOM missionLocationUnlocked=1
+1925.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';

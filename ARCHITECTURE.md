@@ -470,8 +470,12 @@ open-source Merframe parser (GPL-3.0). Verified on a real mission log
 `Host_StartMatch`, `FrameworkCmd::OpenLevel`, `Mission Succeeded`,
 `GiveMissionRewards. success=true`, the Mastery-test rules
 (`LotusRankUpGameRules`, `MT_MASTERY`) and the return to the ship (an
-`OpenLevel` of `PlayerShip`; no `ReturnedToShip` line appeared). Relic,
-trade, fail/abort, wave and rotation lines follow Merframe and are still
+`OpenLevel` of `PlayerShip`; no `ReturnedToShip` line appeared), hosted
+squads (`Host loading {json}`), `MISSION_SCORE <node>`, and Defense waves
+(`WaveDefend.lua: Defense wave: N`) with the reward screen
+(`DefenseReward.lua: DBG: HudVis 1`; the final wave logs no wave line, so
+`defenseWaves` can be one short of the waves played). Relic, trade,
+fail/abort and non-Defense rotation lines follow Merframe and are still
 awaiting a real log.
 
 ## Storage-aware clip library

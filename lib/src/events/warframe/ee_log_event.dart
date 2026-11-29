@@ -297,7 +297,9 @@ const _rotationMarkers = [
   'Disruption: State change: ARTIFACT_ROUND_DONE',
   'Disruption: Endless mission reward given',
   'ZarimanSurvivalMission.lua: Gave reward tier',
-  'Created /Lotus/Interface/DefenseReward.swf',
+  'Created /Lotus/Interface/DefenseReward.swf', // Merframe; not seen live
+  // Seen live (2026-11-29, Lith): the continue/extract reward screen.
+  'DefenseReward.lua: DBG: HudVis 1',
   'ColonistRescueMission.lua: Defection: Reward ',
   'ExcavationMission.lua: Survival: Gave reward tier ',
 ];
