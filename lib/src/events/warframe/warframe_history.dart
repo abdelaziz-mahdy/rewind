@@ -293,6 +293,23 @@ class WarframeSessionTracker {
         if (open != null) _closeOpen(at);
         _openMission(at).levelPath = levelPath;
         _dirty = true;
+      case MissionNodeHint(:final nodeId, :final missionType):
+        // Fills gaps only: the open mission (or, right after it ended
+        // without a node, the last one) keeps anything already known.
+        final m = _open ??
+            (s.missions.isNotEmpty && s.missions.last.endedAt == null
+                ? s.missions.last
+                : null);
+        if (m != null && m.kind == MissionKind.mission) {
+          if (m.nodeId == null) {
+            m.nodeId = nodeId;
+            _dirty = true;
+          }
+          if (missionType != null && m.logMissionType == null) {
+            m.logMissionType = missionType;
+            _dirty = true;
+          }
+        }
       case MissionTypeStarted(:final missionType):
         // Only annotates an open mission: the state machine also starts on
         // the ship and in hubs, which are not missions.

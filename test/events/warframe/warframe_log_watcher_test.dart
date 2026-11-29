@@ -94,6 +94,15 @@ void main() {
     expect(events.single.meta['label'], 'VENUS JUNCTION (Earth)');
   });
 
+  test('hosted squad mission clips once, labelled by its node', () async {
+    log.writeAsStringSync(eeLogHeader());
+    await watcher.pollNow();
+    append(hostedSquadBlock);
+    await watcher.pollNow();
+    expect(events.map((e) => e.kind), [GameEventKind.missionComplete]);
+    expect(events.single.meta['nodeId'], 'SolNode26');
+  });
+
   test('relic reward: silent without an account id, emits with yours',
       () async {
     log.writeAsStringSync(eeLogHeader());

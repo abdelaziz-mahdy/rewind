@@ -84,6 +84,33 @@ Platinum x 45
 706.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// Hosting a squad: no `Set squad mission` line. The node comes from
+/// `Host loading {json}` (followed by multi-line MissionInfo) and
+/// Host_StartMatch. World-state alerts and star-chart hovers name OTHER
+/// nodes and must not leak in.
+const hostedSquadBlock = '''
+900.000 Script [Info]: Background.lua: EliteAlertMission at SolNode72 (Pluto - Outer Terminus)
+900.500 Script [Info]: MapRedux::NodeRollOver SolNode99 - LITH
+901.000 Script [Info]: ThemedSquadOverlay.lua: Host loading {"difficulty":0.25,"name":"SolNode26"} with MissionInfo: 
+missionType=MT_DEFENSE
+location=SolNode26
+901.100 Net [Info]: Sending LOAD_LEVEL to SquadMateOne [mission={"difficulty":0.25,"name":"SolNode26"}, hub=]
+901.200 Script [Info]: ThemedSquadOverlay.lua: Lobby::Host_StartMatch: launching level for SolNode26 (/Lotus/Levels/Proc/Grineer/GrineerForestDefense)
+901.200 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Grineer/GrineerForestDefense
+905.000 Sys [Info]: SyncAutoPopulatedConsumables for mission MT_DEFENSE with location SolNode26
+990.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+990.100 Sys [Info]: MISSION_SCORE SolNode26 0x0009FD3E
+995.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+/// The tail of a mission whose start was never seen: only success and the
+/// score line name it.
+const unknownStartBlock = '''
+1000.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+1000.100 Sys [Info]: MISSION_SCORE SolNode128 0x00012345
+1003.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';

@@ -83,6 +83,26 @@ void main() {
           TradeStatus.declined);
     });
 
+    test('hosted squad: node from Host loading, alerts/hovers ignored', () {
+      final m = parseEeLogText(eeLogHeader() + hostedSquadBlock)
+          .single
+          .missions
+          .single;
+      expect(m.nodeId, 'SolNode26');
+      expect(m.levelPath, '/Lotus/Levels/Proc/Grineer/GrineerForestDefense');
+      expect(m.logMissionType, 'MT_DEFENSE');
+      expect(m.result, MissionResult.succeeded);
+    });
+
+    test('unseen start: MISSION_SCORE names the mission', () {
+      final m = parseEeLogText(eeLogHeader() + unknownStartBlock)
+          .single
+          .missions
+          .single;
+      expect(m.nodeId, 'SolNode128');
+      expect(m.result, MissionResult.succeeded);
+    });
+
     test('lines before any session header are ignored', () {
       expect(parseEeLogText(junctionBlock), isEmpty);
     });

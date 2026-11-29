@@ -90,6 +90,16 @@ class GameRulesLoaded extends WarframeLogEvent {
   const GameRulesLoaded(super.secs, this.rules);
 }
 
+/// `MISSION_SCORE SolNode26 0x0009FD3E` (Sys, right after a success) and
+/// `SyncAutoPopulatedConsumables for mission MT_DEFENSE with location
+/// SolNode26` (during load), both seen on a real log. Fallbacks that name
+/// the node when nothing earlier did; never a mission start on their own.
+class MissionNodeHint extends WarframeLogEvent {
+  final String nodeId;
+  final String? missionType;
+  const MissionNodeHint(super.secs, {required this.nodeId, this.missionType});
+}
+
 /// `OnStateStarted, mission type=<MT_...>`.
 class MissionTypeStarted extends WarframeLogEvent {
   final String missionType;
@@ -210,6 +220,16 @@ WarframeLogEvent? classifyEeLogLine(EeLogLine line) {
     return name.isEmpty ? null : GameRulesLoaded(s, name);
   }
 
+  if (m.startsWith('MISSION_SCORE ')) {
+    final node = m.substring('MISSION_SCORE '.length).trim().split(' ').first;
+    return node.isEmpty ? null : MissionNodeHint(s, nodeId: node);
+  }
+  final consumables = _consumables.firstMatch(m);
+  if (consumables != null) {
+    return MissionNodeHint(s,
+        nodeId: consumables.group(2)!, missionType: consumables.group(1));
+  }
+
   final loading = _missionLoading(s, m);
   if (loading != null) return loading;
 
@@ -263,6 +283,8 @@ final _loggedIn = RegExp(r'^Logged in\s+([^\s(]+)');
 final _relicReward =
     RegExp(r'VoidProjections: ([0-9a-f]{24}) gets reward (\S+)$');
 final _leadingInt = RegExp(r'^\s*(\d+)');
+final _consumables = RegExp(
+    r'SyncAutoPopulatedConsumables for mission (\S+) with location (\S+)');
 
 const _waveMarkers = [
   'WaveDefend.lua: Starting wave ',

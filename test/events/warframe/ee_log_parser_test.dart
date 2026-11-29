@@ -200,6 +200,32 @@ void main() {
           isNull);
     });
 
+    test('node hints: MISSION_SCORE and consumables', () {
+      final score =
+          classify('MISSION_SCORE SolNode26 0x0009FD3E', channel: 'Sys')
+              as MissionNodeHint;
+      expect(score.nodeId, 'SolNode26');
+      final hint = classify(
+          'SyncAutoPopulatedConsumables for mission MT_DEFENSE with location '
+          'SolNode26',
+          channel: 'Sys') as MissionNodeHint;
+      expect((hint.nodeId, hint.missionType), ('SolNode26', 'MT_DEFENSE'));
+    });
+
+    test('alerts, star-chart hovers and LOAD_LEVEL are not missions', () {
+      expect(
+          classify('Background.lua: EliteAlertMission at SolNode72 (Pluto - '
+              'Outer Terminus)'),
+          isNull);
+      expect(classify('MapRedux::NodeRollOver SolNode26 - LITH'), isNull);
+      expect(
+          classify(
+              'Sending LOAD_LEVEL to SquadMateOne [mission={"difficulty":'
+              '0.25,"name":"SolNode26"}, hub=]',
+              channel: 'Net'),
+          isNull);
+    });
+
     test('shutdown and noise', () {
       expect(classify('Main Shutdown Complete.', channel: 'Sys'),
           isA<SessionEnded>());
