@@ -1,7 +1,7 @@
 import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rewind/src/clip/clip_library.dart';
 import 'package:rewind/src/clip/storage_manager.dart';
