@@ -473,9 +473,13 @@ open-source Merframe parser (GPL-3.0). Verified on a real mission log
 (`LotusRankUpGameRules`, `MT_MASTERY`) and the return to the ship (an
 `OpenLevel` of `PlayerShip`; no `ReturnedToShip` line appeared), hosted
 squads (`Host loading {json}`), `MISSION_SCORE <node>`, and Defense waves
-(`WaveDefend.lua: Defense wave: N`) with the reward screen
-(`DefenseReward.lua: DBG: HudVis 1`; the final wave logs no wave line, so
-`defenseWaves` can be one short of the waves played). Relic, trade,
+(`WaveDefend.lua: Defense wave: N`) with one
+`Created /Lotus/Interface/DefenseReward.swf` per reward screen (NOT
+`HudVis 1`, which repeats on every HUD re-show; the final wave logs no wave
+line, so `defenseWaves` can be one short of the waves played). Client joins
+log no level line, so their start is `OnStateStarted, mission type=`; a
+rejoin after a drop (`Client joining mission in-progress` while the first
+attempt has no verdict) is recorded as a second attempt. Relic, trade,
 fail/abort and non-Defense rotation lines follow Merframe and are still
 awaiting a real log.
 

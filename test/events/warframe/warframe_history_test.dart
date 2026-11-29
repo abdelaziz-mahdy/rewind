@@ -102,6 +102,10 @@ void main() {
       expect(m.nodeId, 'SolNode75');
       expect(m.displayName, isNull);
       expect(m.result, MissionResult.succeeded);
+      // No level line on a client: the mission starts at OnStateStarted,
+      // not at the win (verified live: it used to last 0 s).
+      expect(m.logMissionType, 'MT_SABOTAGE');
+      expect(m.endedAt!.difference(m.startedAt).inSeconds, 70);
     });
 
     test('ClanNode ids are kept as the node', () {
@@ -117,8 +121,8 @@ void main() {
           .single;
       expect(m.nodeId, 'SolNode26');
       expect(m.defenseWaves, 9);
-      expect(m.rotationRewards, 1,
-          reason: 'swf load + HudVis are the same screen');
+      expect(m.rotationRewards, 3,
+          reason: 'one swf load per screen; HUD re-shows do not count');
       expect(m.result, MissionResult.succeeded);
     });
 
@@ -177,6 +181,28 @@ void main() {
       final s = parseEeLogText(eeLogHeader() + fortunaHubBlock + junctionBlock)
           .single;
       expect(s.missions.map((m) => m.displayName), ['VENUS JUNCTION (Earth)']);
+    });
+
+    test('implicit mission start falls back to the pick time', () {
+      final m = parseEeLogText(eeLogHeader() +
+              clientJoinBlock
+                  .split('\n')
+                  .where((l) => !l.contains('OnStateStarted'))
+                  .join('\n'))
+          .single
+          .missions
+          .single;
+      expect(m.endedAt!.difference(m.startedAt).inSeconds, 80);
+    });
+
+    test('a client rejoin starts a new attempt', () {
+      final ms =
+          parseEeLogText(eeLogHeader() + clientRejoinBlock).single.missions;
+      expect(ms.map((m) => (m.nodeId, m.result)), [
+        ('SolNode75', null),
+        ('SolNode75', MissionResult.succeeded),
+      ]);
+      expect(ms.last.endedAt!.difference(ms.last.startedAt).inSeconds, 745);
     });
 
     test('unseen start: MISSION_SCORE names the mission', () {

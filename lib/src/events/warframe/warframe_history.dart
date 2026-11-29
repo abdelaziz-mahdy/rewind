@@ -217,6 +217,7 @@ class WarframeSessionTracker {
   WarframeSession? _session;
   WarframeMission? _open;
   _Pick? _pick;
+  DateTime? _pickAt;
   String? _pickName;
   DateTime? _lastRotationAt;
   static const _rotationDedupe = Duration(seconds: 10);
@@ -246,6 +247,7 @@ class WarframeSessionTracker {
       );
       _open = null;
       _pick = null;
+      _pickAt = null;
       _pickName = null;
       _dirty = true;
       return ended;
@@ -277,16 +279,26 @@ class WarframeSessionTracker {
         _pick = nodeId == null && voidTier == null
             ? null
             : _Pick(nodeId, elite, voidTier, hub: hub, variant: variant);
+        _pickAt = _pick == null ? null : at;
       case MissionLoading(
           :final nodeId,
           :final elite,
           :final hub,
-          :final variant
+          :final variant,
+          :final joining
         ):
         // Loading a mission while sitting in a hub (Cetus, then a client
         // join, seen live) leaves the hub: close it, so neither its node
         // nor a win logged before any level line lands on the hub.
         if (_open?.kind == MissionKind.hub && !hub) _closeOpen(at);
+        final current = _open;
+        if (joining &&
+            current != null &&
+            current.kind == MissionKind.mission &&
+            current.result == null &&
+            (current.logMissionType != null || current.levelPath != null)) {
+          _closeOpen(at); // dropped out; this is a new attempt
+        }
         final open = _open;
         if (open != null && open.nodeId == null) {
           open.nodeId = nodeId;
@@ -297,6 +309,7 @@ class WarframeSessionTracker {
         } else {
           _pick =
               _Pick(nodeId, elite, _pick?.voidTier, hub: hub, variant: variant);
+          _pickAt ??= at;
         }
       case MissionNamed(:final name):
         final open = _open;
@@ -364,10 +377,12 @@ class WarframeSessionTracker {
           }
         }
       case MissionTypeStarted(:final missionType):
-        // Only annotates an open mission: the state machine also starts on
-        // the ship and in hubs, which are not missions.
-        final open = _open;
-        if (open != null && open.logMissionType == null) {
+        // Only missions log this (verified live: 12 lines, every one in a
+        // mission, none on the ship or in Cetus/Fortuna). A client joining
+        // someone else's mission logs no level line at all, so with nothing
+        // open this IS the mission's start.
+        final open = _open ?? _openMission(at);
+        if (open.logMissionType == null) {
           open.logMissionType = missionType;
           if (missionType == 'MT_MASTERY') open.kind = MissionKind.masteryTest;
           _dirty = true;
@@ -379,17 +394,18 @@ class WarframeSessionTracker {
       case MissionAborted():
         _end(at, MissionResult.aborted);
       case PlayersExtracting():
-        (_open ?? _openMission(at)).extracted = true;
+        (_open ?? _openMission(at, implicit: true)).extracted = true;
         _dirty = true;
       case MissionRewardsGiven():
-        (_open ?? _openMission(at)).rewardsGiven = true;
+        (_open ?? _openMission(at, implicit: true)).rewardsGiven = true;
         _dirty = true;
       case ReturnedToShip():
         _closeOpen(at);
         _pick = null;
+        _pickAt = null;
         _pickName = null;
       case DefenseWave(:final wave):
-        final m = _open ?? _openMission(at);
+        final m = _open ?? _openMission(at, implicit: true);
         if (wave > (m.defenseWaves ?? 0)) m.defenseWaves = wave;
         _dirty = true;
       case RotationReward():
@@ -398,7 +414,7 @@ class WarframeSessionTracker {
         final last = _lastRotationAt;
         _lastRotationAt = at;
         if (last != null && at.difference(last) < _rotationDedupe) break;
-        (_open ?? _openMission(at)).rotationRewards++;
+        (_open ?? _openMission(at, implicit: true)).rotationRewards++;
         _dirty = true;
       case RelicRewardLine(:final accountId, :final item):
         final own = ownAccountId?.trim().toLowerCase();
@@ -437,10 +453,14 @@ class WarframeSessionTracker {
     return null;
   }
 
-  WarframeMission _openMission(DateTime at) {
+  /// Opens a mission at [at]. [implicit]: nothing marked its start (a line
+  /// that only happens inside a mission arrived with none open), so the
+  /// pick's time is the best start we have.
+  WarframeMission _openMission(DateTime at, {bool implicit = false}) {
     final s = _session!;
     final pick = _pick;
-    final m = WarframeMission(startedAt: at, nodeId: pick?.nodeId)
+    final start = implicit ? (_pickAt ?? at) : at;
+    final m = WarframeMission(startedAt: start, nodeId: pick?.nodeId)
       ..elite = pick?.elite ?? false
       ..voidTier = pick?.voidTier
       ..variant = pick?.variant
@@ -454,7 +474,7 @@ class WarframeSessionTracker {
   }
 
   void _end(DateTime at, MissionResult result) {
-    final m = _open ?? _openMission(at);
+    final m = _open ?? _openMission(at, implicit: true);
     // The first verdict stands: a late "Mission Succeeded" echo after an
     // abort must not flip it.
     m.result ??= result;

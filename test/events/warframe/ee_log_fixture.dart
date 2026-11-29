@@ -116,6 +116,9 @@ const unknownStartBlock = '''
 /// own. Only the pick and the score name it.
 const clientJoinBlock = '''
 1100.000 Net [Info]: Set squad mission: {"difficulty":0.3,"name":"SolNode75"}
+1105.000 Net [Info]: MatchingServiceWeb::ProcessSquadMessage received LOAD_LEVEL message mission={"difficulty":0.3,"name":"SolNode75"} teamId=255, hub: , flags: 0
+1109.000 Sys [Info]: Loading game rules: LotusGameRules
+1109.500 Game [Info]: OnStateStarted, mission type=MT_SABOTAGE
 1110.000 Sys [Info]: client received full cache!
 1111.000 Net [Info]: NAT bound for client to 192.0.2.10:4955
 1180.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
@@ -133,8 +136,9 @@ const clanNodeBlock = '''
 ''';
 
 /// A real Defense run's shape (2026-11-29): waves logged as "Defense wave:
-/// N", ONE reward screen (after wave 3, shown via DefenseReward.lua HudVis),
-/// and no wave line for the final wave before success. Squadmate names in
+/// N", THREE reward screens (after waves 3, 6 and 9; one `Created
+/// .../DefenseReward.swf` each, while `HudVis 1` also fires on every HUD
+/// re-show), and no wave line for the final wave before success. Squadmate names in
 /// the original transmissions are not reproduced.
 const realDefenseBlock = '''
 1198.000 Net [Info]: Set squad mission: {"difficulty":0.25,"name":"SolNode26"}
@@ -148,9 +152,19 @@ const realDefenseBlock = '''
 1410.960 Script [Info]: DefenseReward.lua: DBG: HudVis 1
 1411.000 Sys [Error]: SetCallbacks on unknown clip: 'Rewards.Element.Btn'
 1425.969 Script [Info]: DefenseReward.lua: DefenseReward::TransitionOut
+1427.319 Script [Info]: DefenseReward.lua: ScopeDebug: Show from DefenseReward
+1427.319 Script [Info]: DefenseReward.lua: DBG: HudVis 1
 1432.163 Script [Info]: WaveDefend.lua: Defense wave: 4
 1503.000 Script [Info]: WaveDefend.lua: Defense wave: 5
+1569.449 Script [Info]: WaveDefend.lua: Defense wave: 6
+1651.704 Script [Info]: DefenseReward.lua: DBG: HudVis 1
+1651.715 Sys [Info]: Created /Lotus/Interface/DefenseReward.swf
+1658.014 Script [Info]: DefenseReward.lua: DefenseReward::TransitionOut
+1659.359 Script [Info]: DefenseReward.lua: DBG: HudVis 1
 1821.000 Script [Info]: WaveDefend.lua: Defense wave: 9
+1911.880 Script [Info]: DefenseReward.lua: DBG: HudVis 1
+1911.891 Sys [Info]: Created /Lotus/Interface/DefenseReward.swf
+1916.200 Script [Info]: DefenseReward.lua: DefenseReward::TransitionOut
 1916.279 Script [Info]: EndOfMatch.lua: Mission Succeeded
 1916.279 Script [Info]: EndOfMatch.lua: EndOfMatch.lua: GiveMissionRewards. success=true
 1920.000 Sys [Info]: EOM missionLocationUnlocked=1
@@ -200,6 +214,17 @@ const clientFromHubBlock = '''
 8010.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Corpus/CorpusShipSpy
 8100.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
 8105.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
+/// A client drops out of a joined mission and rejoins it (seen live): the
+/// first attempt never gets a verdict, the rejoin does.
+const clientRejoinBlock = '''
+3000.000 Script [Info]: ThemedSquadOverlay.lua: LoadLevelMsg received. Client joining mission in-progress: {"difficulty":0.35,"name":"SolNode75"}
+3005.000 Game [Info]: OnStateStarted, mission type=MT_SABOTAGE
+3250.000 Script [Info]: ThemedSquadOverlay.lua: LoadLevelMsg received. Client joining mission in-progress: {"difficulty":0.35,"name":"SolNode75"}
+3255.000 Game [Info]: OnStateStarted, mission type=MT_SABOTAGE
+4000.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+4005.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
 const shutdownBlock = '''

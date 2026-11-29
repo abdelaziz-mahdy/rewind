@@ -74,11 +74,17 @@ class MissionLoading extends WarframeLogEvent {
   final bool hub;
   final String? variant;
   final bool host;
+
+  /// WE are joining a mission already in progress (a client's LOAD_LEVEL).
+  /// While a started mission is still open without a verdict, this is a
+  /// rejoin after a drop: a new attempt (seen live).
+  final bool joining;
   const MissionLoading(super.secs,
       {required this.nodeId,
       required this.elite,
       this.hub = false,
       this.variant,
+      this.joining = false,
       required this.host});
 }
 
@@ -338,9 +344,10 @@ const _rotationMarkers = [
   'Disruption: State change: ARTIFACT_ROUND_DONE',
   'Disruption: Endless mission reward given',
   'ZarimanSurvivalMission.lua: Gave reward tier',
-  'Created /Lotus/Interface/DefenseReward.swf', // Merframe; not seen live
-  // Seen live (2026-11-29, Lith): the continue/extract reward screen.
-  'DefenseReward.lua: DBG: HudVis 1',
+  // Once per Defense reward screen (verified live: 3 screens, 3 lines, in
+  // a 9-wave Lith). NOT `DefenseReward.lua: DBG: HudVis 1`, which also
+  // fires each time the HUD is re-shown after the screen closes.
+  'Created /Lotus/Interface/DefenseReward.swf',
   'ColonistRescueMission.lua: Defection: Reward ',
   'ExcavationMission.lua: Survival: Gave reward tier ',
 ];
@@ -438,6 +445,8 @@ String? _hostStartPath(String m) {
 
 MissionLoading? _missionLoading(double s, String m) {
   final host = m.contains('ThemedSquadOverlay.lua: Host loading ');
+  final joining = m.contains('Client joining mission in-progress: ') ||
+      m.contains('received LOAD_LEVEL message mission=');
   if (!host &&
       !m.contains('Client loaded ') &&
       !m.contains('Client joining mission in-progress: ') &&
@@ -460,6 +469,7 @@ MissionLoading? _missionLoading(double s, String m) {
         elite: n.elite,
         hub: n.hub,
         variant: n.variant,
+        joining: joining,
         host: host);
   } on FormatException {
     return null;

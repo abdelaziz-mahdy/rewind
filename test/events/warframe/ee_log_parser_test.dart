@@ -190,8 +190,8 @@ void main() {
           isA<RotationReward>());
       expect(classify('Created /Lotus/Interface/DefenseReward.swf'),
           isA<RotationReward>());
-      expect(
-          classify('DefenseReward.lua: DBG: HudVis 1'), isA<RotationReward>());
+      // A re-shown HUD, not a reward screen (verified live).
+      expect(classify('DefenseReward.lua: DBG: HudVis 1'), isNull);
       expect(classify('DefenseReward.lua: DBG: HudVis 0'), isNull);
       expect(
           classify('WaveDefend.lua: Defense: Starting defense waves'), isNull);
