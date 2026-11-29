@@ -211,6 +211,24 @@ class AppSettings {
   /// never sound regardless of this setting. Default ON.
   bool playFeedbackSounds;
 
+  /// The player's own Warframe account id (24 hex characters), entered by
+  /// the user on Warframe's game page. EE.log names every squad member's
+  /// relic pick by account id and never prints the player's own at login,
+  /// so without this `WarframeLogWatcher` cannot tell whose pick is whose
+  /// and treats none as the player's (fails closed). Null = not set. Kept
+  /// in local settings.json only.
+  String? warframeAccountId;
+
+  /// Whether `WarframeLogWatcher` keeps a raw, compressed copy of each
+  /// session's EE.log beside the parsed history (the game deletes EE.log at
+  /// every launch). Default ON: about 0.5 MB per session once compressed,
+  /// and it lets history be rebuilt when the parser learns new lines.
+  bool keepWarframeRawLogs;
+
+  /// How many raw Warframe session logs to keep (oldest deleted first;
+  /// also capped at `warframeRawLogMaxBytes`).
+  int warframeRawLogKeepSessions;
+
   final Map<String, GameConfig> _perGame;
 
   AppSettings({
@@ -245,6 +263,9 @@ class AppSettings {
     this.steamWebApiKey = '',
     this.clipSteamAchievements = true,
     this.playFeedbackSounds = true,
+    this.warframeAccountId,
+    this.keepWarframeRawLogs = true,
+    this.warframeRawLogKeepSessions = 30,
     Map<String, GameConfig>? perGame,
   })  : ignoredGameIds = ignoredGameIds ?? <String>{},
         _perGame = perGame ?? {};
@@ -310,6 +331,9 @@ class AppSettings {
         'steamWebApiKey': steamWebApiKey,
         'clipSteamAchievements': clipSteamAchievements,
         'playFeedbackSounds': playFeedbackSounds,
+        'warframeAccountId': warframeAccountId,
+        'keepWarframeRawLogs': keepWarframeRawLogs,
+        'warframeRawLogKeepSessions': warframeRawLogKeepSessions,
         'perGame': _perGame.map((k, v) => MapEntry(k, v.toJson())),
       };
 
@@ -368,6 +392,10 @@ class AppSettings {
         // Absent key (a settings file predating this feature) falls back to
         // ON — the same default as a fresh install.
         playFeedbackSounds: j['playFeedbackSounds'] as bool? ?? true,
+        warframeAccountId: j['warframeAccountId'] as String?,
+        keepWarframeRawLogs: j['keepWarframeRawLogs'] as bool? ?? true,
+        warframeRawLogKeepSessions:
+            j['warframeRawLogKeepSessions'] as int? ?? 30,
         perGame: ((j['perGame'] as Map?) ?? const {}).map(
           (k, v) => MapEntry(k as String,
               GameConfig.fromJson((v as Map).cast<String, dynamic>())),

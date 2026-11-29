@@ -172,6 +172,16 @@ const List<CatalogGame> popularGamesCatalog = [
     processMatch: 'Marvel-Win64-Shipping',
     countsAsPlaying: true,
   ),
+  // Also has a log integration: `WarframeLogWatcher` (same gameId) owns
+  // this id in `buildSources`, adding EE.log history and mission/relic
+  // auto-clip on top of this process match. `Warframe.x64.exe` is the game
+  // itself; the `Launcher.exe` next to it never matches. Under CrossOver
+  // the Wine comm keeps the exe name, so detection works on macOS too.
+  CatalogGame(
+    gameId: 'app:warframe',
+    displayName: 'Warframe',
+    processMatch: 'Warframe.x64',
+  ),
 ];
 
 /// User-created display names (from `GameConfig.displayName` — apps picked

@@ -21,6 +21,7 @@ import 'src/events/game_catalog.dart';
 import 'src/events/game_registry.dart';
 import 'src/events/source_builder.dart';
 import 'src/events/steam_stats_watcher.dart';
+import 'src/events/warframe_log_watcher.dart';
 import 'src/games/exe_icon_resolver.dart';
 import 'src/games/game_icon_backfill.dart';
 import 'src/games/icon_store.dart';
@@ -41,6 +42,7 @@ import 'src/obs/display_info.dart';
 import 'src/obs/rewind_obs_engine.dart';
 import 'src/settings/app_settings.dart';
 import 'src/settings/settings_store.dart';
+import 'src/settings/learned_app_migration.dart';
 import 'src/sound/clip_sounds.dart';
 import 'src/tray/tray_service.dart';
 import 'src/ui/onboarding_screen.dart';
@@ -152,6 +154,16 @@ Future<void> main() async {
     clipsDir,
     onClipDeleted: (clip) => thumbnailCache.invalidate(clip),
   );
+  // A game added via "Add game" before the catalog knew it (Warframe was
+  // `app:warframe_x64`) moves onto the catalog id, clips included, so it
+  // never shows as two games. Idempotent: a no-op on every later launch.
+  final migratedIds = migrateLearnedAppsToCatalog(settings);
+  if (migratedIds.isNotEmpty) {
+    final rehomed = await library.reassignGameIds((id) => migratedIds[id]);
+    await store.save(settings);
+    talker.info('Moved ${migratedIds.length} added game(s) onto their '
+        'catalog entry ($migratedIds), re-homing $rehomed clip(s)');
+  }
   // Per-match kills/deaths (matches.json beside the clips), for the match
   // cards' K/D summaries.
   final matchStats = await MatchStatsStore.load(clipsDir);
@@ -286,7 +298,7 @@ Future<void> main() async {
   Timer.periodic(const Duration(minutes: 30), (_) => storageSweep());
 
   final coordinator = ClipCoordinator(
-    registry: GameRegistry(sources: buildSources(settings)),
+    registry: GameRegistry(sources: buildSources(settings, clipsDir: clipsDir)),
     library: library,
     storage: storage,
     settings: settings,
@@ -331,6 +343,14 @@ Future<void> main() async {
   }
 
   wireSteamWatchers();
+
+  // Record the EE.log a Warframe session left on disk while Rewind wasn't
+  // running, before the next launch deletes it (and finish/prune raw
+  // backups). Cheap no-op for anyone without Warframe.
+  for (final w
+      in coordinator.registry.sources.whereType<WarframeLogWatcher>()) {
+    unawaited(w.catchUp());
+  }
 
   // One-shot heal of clips already recorded under a `steam:<appid>`
   // placeholder by earlier sessions — re-home them to the configured game
@@ -677,7 +697,7 @@ Future<void> main() async {
       // A config added mid-session (picked app, Supported Games' Add) gets
       // its detection watcher NOW — the registry adopts unseen gameIds and
       // the next supervision tick starts them. No restart needed.
-      coordinator.registry.addNewSources(buildSources(s));
+      coordinator.registry.addNewSources(buildSources(s, clipsDir: clipsDir));
       // addNewSources dedupes by gameId, so this never creates a second
       // 'steam' source — re-running wireSteamWatchers here is a no-op
       // (start() is idempotent) kept only for symmetry with the other

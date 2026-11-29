@@ -66,6 +66,7 @@ Color eventColor(BuildContext context, GameEventKind kind) {
   final seed = tokens.eventSeed;
   switch (kind) {
     case GameEventKind.victory:
+    case GameEventKind.missionComplete:
       return tokens.positive;
     // A hotkey save is an OPERATOR action, not a game moment. It used to
     // share the accent with victories and pentakills, which made the
@@ -100,6 +101,7 @@ Color eventColor(BuildContext context, GameEventKind kind) {
     case GameEventKind.pentaKill:
       return _combatAmber(seed, 4);
     case GameEventKind.achievement:
+    case GameEventKind.relicReward:
       // A distinct gold arm — close enough to combat's amber to read as
       // "also a highlight", far enough (32 -> 48) to tell an achievement
       // badge apart from a kill badge at a glance.

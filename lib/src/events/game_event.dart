@@ -19,6 +19,10 @@ enum GameEventKind {
   // A Steam achievement unlock (see `SteamAchievementWatcher`) — rare and
   // always worth keeping, so it ranks just below `ace` (see [clipPriority]).
   achievement,
+  // Warframe (see `WarframeLogWatcher`): a real mission succeeded (never a
+  // Mastery Rank test), and the player's OWN relic reward pick.
+  missionComplete,
+  relicReward,
   // Objectives (League-style, but reusable)
   dragonKill,
   dragonSteal,
@@ -51,6 +55,7 @@ int clipPriority(GameEventKind kind) => switch (kind) {
       GameEventKind.quadraKill => 90,
       GameEventKind.ace => 85,
       GameEventKind.achievement => 84,
+      GameEventKind.relicReward => 82,
       GameEventKind.tripleKill => 80,
       GameEventKind.doubleKill => 70,
       GameEventKind.baronSteal => 65,
@@ -59,6 +64,7 @@ int clipPriority(GameEventKind kind) => switch (kind) {
       GameEventKind.dragonKill => 50,
       GameEventKind.kill => 40,
       GameEventKind.victory => 35,
+      GameEventKind.missionComplete => 35,
       GameEventKind.defeat => 30,
       GameEventKind.turretKill => 25,
       GameEventKind.inhibitorKill => 20,
