@@ -83,6 +83,7 @@ void main() {
           'Set squad mission: {"difficulty":0,"name":"SolarisUnitedHub1_HUB"}',
           channel: 'Net') as MissionSelected;
       expect((e.nodeId, e.hub, e.elite), ('SolarisUnitedHub1', true, false));
+      expect(e.variant, 'HUB');
     });
 
     test('squad mission pick: junction name passes through', () {

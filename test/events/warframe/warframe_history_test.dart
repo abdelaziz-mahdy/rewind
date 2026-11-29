@@ -122,6 +122,13 @@ void main() {
       expect(m.result, MissionResult.succeeded);
     });
 
+    test('invasion: suffix kept as variant, node id stripped', () {
+      final m =
+          parseEeLogText(eeLogHeader() + invasionBlock).single.missions.single;
+      expect((m.nodeId, m.variant), ('SolNode104', 'InvasionDefender'));
+      expect(m.displayName, 'Fossa (Venus) - INVASION (Corpus)');
+    });
+
     test('a hub visit (Fortuna) is not a mission', () {
       final s = parseEeLogText(eeLogHeader() + fortunaHubBlock + junctionBlock)
           .single;
@@ -181,6 +188,7 @@ void main() {
         'kind',
         'displayName',
         'nodeId',
+        'variant',
         'nodeName',
         'missionType',
         'faction',

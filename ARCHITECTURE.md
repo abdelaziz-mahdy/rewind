@@ -428,6 +428,7 @@ UTC; any field can be `null` when the log didn't say.
     "kind": "mission",            // "mission" | "masteryTest" (MR test) | "hub" (Fortuna/Cetus; only kept if an outcome was logged there). Only "mission" clips
     "displayName": "Cytherean (Venus) - Neo Fissure", // game's own "Mission name:" line; often null when joining someone else's mission
     "nodeId": "SolNode23",        // raw id, always kept; also "ClanNode2" (Coba) or "EarthToVenusJunction"
+    "variant": "InvasionDefender", // raw suffix of the node name (invasion side, "EliteAlert", "ActiveMission"...), null if none
     "nodeName": "Cytherean (Venus)", // WFCD solNodes.json; null when unknown/offline
     "missionType": "Interception",   // WFCD type for the node
     "faction": "Corpus",             // WFCD enemy

@@ -166,6 +166,15 @@ const fortunaHubBlock = '''
 1400.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
 ''';
 
+/// An invasion (seen live): the node carries an `_Invasion<Side>` suffix.
+const invasionBlock = '''
+1500.000 Net [Info]: Set squad mission: {"difficulty":0.3,"name":"SolNode104_InvasionDefender"}
+1501.000 Script [Info]: ThemedSquadOverlay.lua: Mission name: Fossa (Venus) - INVASION (Corpus)
+1501.500 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/Corpus/CorpusOutpostInvasion
+1590.000 Script [Info]: EndOfMatch.lua: Mission Succeeded
+1595.000 Game [Info]: FrameworkCmd::OpenLevel - /Lotus/Levels/Proc/PlayerShip
+''';
+
 const shutdownBlock = '''
 800.000 Sys [Info]: Main Shutdown Complete.
 ''';

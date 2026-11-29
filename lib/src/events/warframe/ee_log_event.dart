@@ -52,9 +52,17 @@ class MissionSelected extends WarframeLogEvent {
 
   /// The pick is a hub (`SolarisUnitedHub1_HUB` = Fortuna), not a mission.
   final bool hub;
+
+  /// The raw suffix after the node id (`InvasionDefender`, `EliteAlert`,
+  /// `ActiveMission`...), null when there is none.
+  final String? variant;
   final String? voidTier;
   const MissionSelected(super.secs,
-      {this.nodeId, this.elite = false, this.hub = false, this.voidTier});
+      {this.nodeId,
+      this.elite = false,
+      this.hub = false,
+      this.variant,
+      this.voidTier});
 }
 
 /// `Host loading {json}` / `Client loaded {json}` / `Client joining mission
@@ -64,11 +72,13 @@ class MissionLoading extends WarframeLogEvent {
   final String nodeId;
   final bool elite;
   final bool hub;
+  final String? variant;
   final bool host;
   const MissionLoading(super.secs,
       {required this.nodeId,
       required this.elite,
       this.hub = false,
+      this.variant,
       required this.host});
 }
 
@@ -344,14 +354,20 @@ SessionStarted? _sessionStarted(double s, String m) {
   return SessionStarted(s, utc: utc, local: local);
 }
 
-/// `SolNode23_EliteAlert` -> node, Steel Path flag, and whether the name is
-/// a hub (`SolarisUnitedHub1_HUB`, seen live for Fortuna).
-({String node, bool elite, bool hub}) _parseNodeName(String name) {
+/// `SolNode104_InvasionDefender` -> node `SolNode104` (what WFCD knows),
+/// the raw suffix as [variant] (seen live: `InvasionDefender`, `HUB`;
+/// Merframe: `EliteAlert`, `ActiveMission`), Steel Path flag, and whether
+/// the name is a hub (`SolarisUnitedHub1_HUB` = Fortuna).
+({String node, String? variant, bool elite, bool hub}) _parseNodeName(
+    String name) {
   final underscore = name.indexOf('_');
-  if (underscore < 0) return (node: name, elite: false, hub: false);
+  if (underscore < 0) {
+    return (node: name, variant: null, elite: false, hub: false);
+  }
   final suffix = name.substring(underscore + 1);
   return (
     node: name.substring(0, underscore),
+    variant: suffix.isEmpty ? null : suffix,
     elite: suffix == 'EliteAlert',
     hub: suffix.toUpperCase() == 'HUB',
   );
@@ -371,7 +387,11 @@ WarframeLogEvent? _missionSelected(double s, String m) {
     }
     final n = _parseNodeName(name);
     return MissionSelected(s,
-        nodeId: n.node, elite: n.elite, hub: n.hub, voidTier: voidTier);
+        nodeId: n.node,
+        elite: n.elite,
+        hub: n.hub,
+        variant: n.variant,
+        voidTier: voidTier);
   } on FormatException {
     return null;
   }
@@ -402,7 +422,11 @@ MissionLoading? _missionLoading(double s, String m) {
     if (name is! String || name.isEmpty) return null;
     final n = _parseNodeName(name);
     return MissionLoading(s,
-        nodeId: n.node, elite: n.elite, hub: n.hub, host: host);
+        nodeId: n.node,
+        elite: n.elite,
+        hub: n.hub,
+        variant: n.variant,
+        host: host);
   } on FormatException {
     return null;
   }

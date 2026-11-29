@@ -30,6 +30,10 @@ class WarframeMission {
 
   /// `SolNodeNN` (or another node id) when the log named one.
   String? nodeId;
+
+  /// The raw suffix of the node name (`InvasionDefender` for an invasion
+  /// on the defending side), null when the name had none.
+  String? variant;
   bool elite = false;
   String? voidTier;
   String? levelPath;
@@ -141,6 +145,7 @@ class WarframeSession {
               'kind': m.kind.name,
               'displayName': m.displayName,
               'nodeId': m.nodeId,
+              'variant': m.variant,
               'nodeName': info?.name,
               'missionType': info?.missionType,
               'faction': info?.faction,
@@ -266,20 +271,28 @@ class WarframeSessionTracker {
           :final nodeId,
           :final elite,
           :final hub,
+          :final variant,
           :final voidTier
         ):
         _pick = nodeId == null && voidTier == null
             ? null
-            : _Pick(nodeId, elite, voidTier, hub: hub);
-      case MissionLoading(:final nodeId, :final elite, :final hub):
+            : _Pick(nodeId, elite, voidTier, hub: hub, variant: variant);
+      case MissionLoading(
+          :final nodeId,
+          :final elite,
+          :final hub,
+          :final variant
+        ):
         final open = _open;
         if (open != null && open.nodeId == null) {
           open.nodeId = nodeId;
+          open.variant = variant;
           open.elite = elite;
           if (hub) open.kind = MissionKind.hub;
           _dirty = true;
         } else {
-          _pick = _Pick(nodeId, elite, _pick?.voidTier, hub: hub);
+          _pick =
+              _Pick(nodeId, elite, _pick?.voidTier, hub: hub, variant: variant);
         }
       case MissionNamed(:final name):
         final open = _open;
@@ -402,6 +415,7 @@ class WarframeSessionTracker {
     final m = WarframeMission(startedAt: at, nodeId: pick?.nodeId)
       ..elite = pick?.elite ?? false
       ..voidTier = pick?.voidTier
+      ..variant = pick?.variant
       ..displayName = _pickName;
     if (pick?.hub ?? false) m.kind = MissionKind.hub;
     _pickName = null;
@@ -462,5 +476,7 @@ class _Pick {
   final bool elite;
   final String? voidTier;
   final bool hub;
-  const _Pick(this.nodeId, this.elite, this.voidTier, {this.hub = false});
+  final String? variant;
+  const _Pick(this.nodeId, this.elite, this.voidTier,
+      {this.hub = false, this.variant});
 }
