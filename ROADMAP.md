@@ -80,7 +80,12 @@ These shape every milestone:
 - [ ] Documented integration API + template for adding a game
 - [x] Second game integration: Steam achievement auto-clip (any Steam game,
       via the official Steam Web API — see CHANGELOG.md/docs/COMPLIANCE.md).
-      A third integration is still open.
+- [x] Third game integration: Warframe, from the game's own `EE.log`
+      (mission-complete and relic-reward auto-clip, plus a persisted
+      per-session history — see ARCHITECTURE.md → "Warframe session
+      history").
+- [ ] Warframe mission cards (a `MatchPresentation` for Warframe sessions;
+      needs a non-League stats payload first).
 - [ ] Optional community-contributed integrations folder
 
 ## v0.5 — "It's shareable"

@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import '../settings/app_settings.dart';
 import 'game_catalog.dart';
 import 'game_event_source.dart';
 import 'league_event_watcher.dart';
 import 'process_watcher_source.dart';
 import 'steam_stats_watcher.dart';
+import 'warframe_log_watcher.dart';
 
 /// Builds the full list of [GameEventSource]s [GameRegistry] should
 /// supervise: the vendor-API League integration, one generic
@@ -38,7 +41,14 @@ import 'steam_stats_watcher.dart';
 /// added HERE unconditionally, once, same as `LeagueEventWatcher` — no
 /// "credentials entered for the first time" special case for `main.dart` to
 /// handle on a later `buildSources` re-run, unlike the watcher it replaces.
-List<GameEventSource> buildSources(AppSettings settings) {
+///
+/// Warframe: [WarframeLogWatcher] takes the catalog's `app:warframe` id
+/// (process detection is delegated, so the catalog loop's dedupe skips
+/// that entry) and adds EE.log history on top. [clipsDir] is where it
+/// persists (`<clipsDir>/.warframe/`); without one it still detects and
+/// emits but persists nothing (tests).
+List<GameEventSource> buildSources(AppSettings settings,
+    {Directory? clipsDir}) {
   // A removed game is not watched at all — not by its vendor integration,
   // not by process detection. Seeding `seenGameIds` with the ignored ids is
   // what enforces that: every branch below already refuses to add a source
@@ -58,6 +68,12 @@ List<GameEventSource> buildSources(AppSettings settings) {
   // each of the dozen+ sources spawns its own `ps`/`tasklist` every
   // supervision tick, forever.
   final lister = CachingProcessLister(const SystemProcessLister());
+
+  if (seenGameIds.add(warframeGameId)) {
+    sources.add(clipsDir == null
+        ? WarframeLogWatcher(settings: settings, lister: lister)
+        : WarframeLogWatcher.forClipsDir(settings, clipsDir, lister: lister));
+  }
 
   for (final g in popularGamesCatalog) {
     if (!seenGameIds.add(g.gameId)) continue;

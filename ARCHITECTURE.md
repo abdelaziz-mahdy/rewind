@@ -296,7 +296,8 @@ Adding a game = add one `GameEventSource` implementation + register it. See CONT
 ```
 GameRegistry
  ├── LeagueEventWatcher      (127.0.0.1:2999)
- ├── <YourGame>EventWatcher  (log tail / local API / memory)
+ ├── WarframeLogWatcher      (EE.log tail + session history)
+ ├── <YourGame>EventWatcher  (log tail / local API)
  └── GenericManualSource     (hotkey only, any game/desktop)
         │  all emit GameEvent
         ▼
@@ -355,6 +356,132 @@ concerns. The only real overlap is the "seed on first poll, diff after"
 pattern (the League 44 MB lesson) and a poll re-entrancy guard — both are a
 few lines each, copied rather than shared. Revisit extraction if/when a
 THIRD vendor-API source lands and the overlap looks like more than that.
+
+## Warframe session history
+
+`WarframeLogWatcher` (`lib/src/events/warframe_log_watcher.dart`) tails the
+`EE.log` Warframe writes for its player (docs/COMPLIANCE.md rule 2; read-only,
+never memory). The game **deletes and recreates EE.log at every launch**, so
+Rewind persists what it parsed, plus (optionally) a raw copy, so nothing is
+lost to the next launch.
+
+**Where EE.log is read from:**
+
+| OS | Path |
+|----|------|
+| Windows | `%LOCALAPPDATA%\Warframe\EE.log` |
+| macOS (CrossOver) | `~/Library/Application Support/CrossOver/Bottles/<any bottle>/drive_c/users/<any user>/AppData/Local/Warframe/EE.log` (every bottle is scanned; the newest file wins) |
+| Linux (Proton) | `~/.steam/steam/steamapps/compatdata/230410/pfx/drive_c/users/steamuser/AppData/Local/Warframe/EE.log` (or under `~/.local/share/Steam`) |
+
+**Where Rewind writes** — `<recordings folder>/.warframe/`. The recordings
+folder is Settings → Storage; by default:
+
+| OS | Default |
+|----|---------|
+| macOS | `~/Movies/Rewind/.warframe/` |
+| Windows | `%USERPROFILE%\Videos\Rewind\.warframe\` |
+
+```text
+.warframe/
+  history/<stem>.json     one parsed session per game launch (schema below)
+  raw/EE-<stem>.log       raw EE.log of the session being played right now
+  raw/EE-<stem>.log.gz    finished sessions, gzip-compressed
+  solNodes.json           cached WFCD node names (refreshed weekly)
+```
+
+`<stem>` is the game's own local start time from its
+`Sys [Diag]: Current time:` line, e.g. `2026-11-29_14-25-55`; it sorts by
+time. Everything stays on this computer: raw logs contain the player's name
+and squadmates' account ids.
+
+**Write safety.** Each `history/<stem>.json` is rewritten whole, atomically
+(temp file + rename), after any poll that changed the session, so a reader
+never sees a half-written file. It is safe to read while Rewind runs; the
+file for the session being played keeps changing until the game exits.
+A Rewind restart re-parses the current EE.log from byte 0 and rewrites the
+same file, so restarts never duplicate or lose a session. Lines already in
+the log when Rewind first sees it are recorded as history but never trigger
+clips (the League "44 MB lesson").
+
+**Raw backups** (Settings → Warframe's game page → "Keep raw Warframe logs",
+on by default): a byte-for-byte copy of each session's EE.log, compressed
+when the session ends (game exit, EE.log recreated, or Rewind's next start
+for a session it didn't see end). Capped at the last N sessions (10/30/100,
+default 30) and 200 MB total, oldest deleted first. History JSON is never
+pruned. To rebuild every history file from the raw backups (after the
+parser learns new lines): quit Rewind, then
+`dart run tools/warframe_reparse.dart <recordings folder>/.warframe [accountId]`
+(`rebuildWarframeHistory` in `lib/src/events/warframe/warframe_reparse.dart`).
+
+**History schema, version 1** (`WarframeSession.toJson`). Times are ISO-8601
+UTC; any field can be `null` when the log didn't say.
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "sessionId": "2026-11-29_14-25-55",   // = <stem>
+  "startedAt": "2026-11-29T18:25:55.000Z",
+  "endedAt": "2026-11-29T18:39:15.516Z", // null until a clean exit is logged
+  "lastLineAt": "...",                   // newest line seen
+  "player": "DisplayName",               // from "Logged in <name>"
+  "missions": [{
+    "kind": "mission",            // "mission" | "masteryTest" (MR test) | "hub" (Fortuna/Cetus; only kept if an outcome was logged there). Only "mission" clips
+    "displayName": "Cytherean (Venus) - Neo Fissure", // game's own "Mission name:" line; often null when joining someone else's mission
+    "nodeId": "SolNode23",        // raw id, always kept; also "ClanNode2" (Coba) or "EarthToVenusJunction"
+    "variant": "InvasionDefender", // raw suffix of the node name (invasion side, "EliteAlert", "ActiveMission"...), null if none
+    "nodeName": "Cytherean (Venus)", // WFCD solNodes.json; null when unknown/offline
+    "missionType": "Interception",   // WFCD type for the node
+    "faction": "Corpus",             // WFCD enemy
+    "logMissionType": "MT_DEFENSE",  // what the log said was actually played
+    "elite": false,                  // "_EliteAlert" (Steel Path) suffix
+    "voidTier": "VoidT2",            // relic tier for fissures
+    "levelPath": "/Lotus/Levels/Proc/Corpus/CorpusShipDefense",
+    "startedAt": "...", "endedAt": "...",
+    "result": "succeeded",           // "succeeded" | "failed" | "aborted" | null (left without a verdict)
+    "rewardsGiven": true,            // "GiveMissionRewards. success=true"
+    "extracted": true,
+    "defenseWaves": 2,               // highest wave started
+    "rotationRewards": 1             // endless reward tiers earned
+  }],
+  "relicRewards": [{
+    "at": "...",
+    "item": "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/...",
+    "accountId": "24 hex chars",     // whose pick this is (one line per squad member)
+    "mine": true,                    // true/false with your account id set; null when unknown
+    "missionIndex": 2                // index into "missions"
+  }],
+  "trades": [{
+    "at": "...",
+    "partner": "OtherPlayer",        // English text only; null otherwise
+    "offered": ["Forma Blueprint x 2"],
+    "received": ["Platinum x 45"],
+    "status": "accepted",            // "pending" | "accepted" | "declined" (your answer to the confirm dialog)
+    "description": "raw dialog text"
+  }]
+}
+```
+
+Bump `warframeHistorySchemaVersion` (and this section) on any breaking
+change. Adding a field is not breaking.
+
+**Which lines are parsed** — `classifyEeLogLine` in
+`lib/src/events/warframe/ee_log_event.dart`, patterns reimplemented from the
+open-source Merframe parser (GPL-3.0). Verified on a real mission log
+(2026-11-29): `Set squad mission` (Net channel), `Mission name:`,
+`Host_StartMatch`, `FrameworkCmd::OpenLevel`, `Mission Succeeded`,
+`GiveMissionRewards. success=true`, the Mastery-test rules
+(`LotusRankUpGameRules`, `MT_MASTERY`) and the return to the ship (an
+`OpenLevel` of `PlayerShip`; no `ReturnedToShip` line appeared), hosted
+squads (`Host loading {json}`), `MISSION_SCORE <node>`, and Defense waves
+(`WaveDefend.lua: Defense wave: N`) with one
+`Created /Lotus/Interface/DefenseReward.swf` per reward screen (NOT
+`HudVis 1`, which repeats on every HUD re-show; the final wave logs no wave
+line, so `defenseWaves` can be one short of the waves played). Client joins
+log no level line, so their start is `OnStateStarted, mission type=`; a
+rejoin after a drop (`Client joining mission in-progress` while the first
+attempt has no verdict) is recorded as a second attempt. Relic, trade,
+fail/abort and non-Defense rotation lines follow Merframe and are still
+awaiting a real log.
 
 ## Storage-aware clip library
 

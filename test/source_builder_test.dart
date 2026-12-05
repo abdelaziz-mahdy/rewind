@@ -17,12 +17,12 @@ void main() {
     });
 
     test(
-        'includes one ProcessWatcherSource per catalog entry, with '
+        'includes one source per catalog entry, with '
         'matching gameId/displayName/processMatch/countsAsPlaying', () {
       final sources = buildSources(AppSettings());
-      final processSources = {
-        for (final s in sources.whereType<ProcessWatcherSource>()) s.gameId: s
-      };
+      // A ProcessWatcherSource for each, except where a log integration
+      // owns the catalog id and delegates detection (Warframe).
+      final processSources = {for (final s in sources) s.gameId: s};
 
       for (final g in popularGamesCatalog) {
         final s = processSources[g.gameId];

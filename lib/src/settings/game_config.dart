@@ -105,6 +105,12 @@ class GameConfig {
               // the `steam:<appid>` fallback for an unrecognized Steam
               // title), without the coordinator special-casing Steam at all.
               GameEventKind.achievement,
+              // Warframe's "mission succeeded" (string verified on a real
+              // mission log). Only `WarframeLogWatcher` emits it, so it is
+              // inert for every other game — same reasoning as above.
+              // `relicReward` is deliberately NOT default-on until its line
+              // is verified on a real log too.
+              GameEventKind.missionComplete,
             };
 
   Map<String, dynamic> toJson() => {

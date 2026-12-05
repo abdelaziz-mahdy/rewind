@@ -301,6 +301,13 @@ automatically. This is a `GameEventSource`.
    - it does **not** emit for events that aren't the active player / are
      stale / are replayed history (League's tests are a good template).
 
+An official on-disk LOG is Path B too: `WarframeLogWatcher` tails
+Warframe's `EE.log`, delegates detection to a `ProcessWatcherSource` under the
+catalog's own id, and keeps a per-session history (see ARCHITECTURE.md →
+"Warframe session history"; `dart run tools/warframe_reparse.dart` rebuilds
+it from raw backups). Copy its tailer if your game recreates its log at
+launch.
+
 Path B assumes a per-game, uncredentialed, activation-driving API like
 League's. A credentialed, cross-game vendor API (a game's own official
 publisher API, a storefront's API, etc.) is a variant worth reading

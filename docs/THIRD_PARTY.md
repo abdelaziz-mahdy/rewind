@@ -42,3 +42,14 @@ modified, keep the OFL text with it and do not remove the copyright notice.
 Riot's Data Dragon (champion/item art) is fetched at runtime, not bundled, and
 is used under Riot's own terms for third-party applications. Rewind reads only
 sanctioned local APIs — see `docs/COMPLIANCE.md`.
+
+Warframe node names come from WFCD's community
+[`solNodes.json`](https://github.com/WFCD/warframe-worldstate-data)
+(MIT), fetched at runtime only once a Warframe session is being recorded and
+cached under `<recordings folder>/.warframe/`; nothing is bundled.
+
+The Warframe `EE.log` line patterns (`lib/src/events/warframe/`) were
+reimplemented from the open-source
+[Merframe](https://github.com/akshualy/Merframe) parser (GPL-3.0, the same
+license as Rewind): its knowledge of which strings the game writes is prior
+art; no code was copied.

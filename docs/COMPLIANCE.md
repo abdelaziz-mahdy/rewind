@@ -145,6 +145,20 @@ Two more policy points that bind this project:
   future enrichment. If it's ever re-enabled, its own rules still apply
   unchanged: user-supplied key + SteamID64, both local-only, sent nowhere
   but `api.steampowered.com`.
+- **Warframe (log integration, maintainer approval 2026-11-29):**
+  `WarframeLogWatcher` reads `EE.log`, the plain-text log Warframe itself
+  writes to the player's disk (`%LOCALAPPDATA%\Warframe\EE.log`, or the
+  same path inside a CrossOver bottle). That is rule 2 above. Rewind only
+  opens it for reading on a timer: no memory reads, no injection, no
+  hooking, no packet capture, and it never writes anything in the game's
+  folders. The game's process is detected the same way as every catalog
+  game (process list). The log names every squad member's relic pick by
+  account id, so relic clips need the player's own id, which they type in
+  themselves; with it unset, no relic reward is treated as theirs. Copies
+  Rewind keeps (parsed history, optional raw log backups) stay local under
+  the recordings folder and are never uploaded. Node names come from WFCD's
+  public `solNodes.json` (community static data, MIT), fetched only once a
+  Warframe session is being recorded.
 - **Games without an official API (e.g. many mech/action titles):** ship as
   **manual-hotkey capture only** until/unless the vendor provides a sanctioned
   event source. Do not add memory/hook-based detection.
