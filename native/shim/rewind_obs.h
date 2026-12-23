@@ -324,7 +324,8 @@ REWIND_API int rewind_request_screen_permission(void);
  *   {"cpu_user_s":12.3,"cpu_sys_s":1.2,"rss_bytes":314572800,
  *    "obs_total_frames":5992,"obs_lagged_frames":12,
  *    "vo_total_frames":5992,"vo_skipped_frames":0,
- *    "obs_render_avg_ms":4.21,"gpu_util_pct":37,"thermal_state":0}
+ *    "obs_render_avg_ms":4.21,"gpu_util_pct":37,"thermal_state":0,
+ *    "capture_width":1660}
  * cpu_user_s/cpu_sys_s are cumulative seconds of CPU time this process has
  * used (since process start — callers diff two samples for a per-interval
  * rate); rss_bytes is the CURRENT resident set size. The four frame
@@ -347,6 +348,12 @@ REWIND_API int rewind_request_screen_permission(void);
  * NSProcessInfo.thermalState) as 0 nominal / 1 fair / 2 serious /
  * 3 critical; -1 on Windows/Linux (no equivalent API targeted). Also
  * independent of pipeline state.
+ * capture_width is the width of the last frame the capture source received
+ * for its CURRENT target: 0 while none has arrived (a dead or not yet
+ * started target), -1 when there is no capture source (suspended, or before
+ * init). capture_luma is the average brightness (0-255) of what that source
+ * shows right now, -1 when it shows nothing: a target that stays at 0 is the
+ * wrong window. Both are absent from stub builds.
  * This is meant to be sampled unconditionally and often, and never fails
  * hard — any unavailable piece is reported as 0 or -1 (per field, see
  * above) rather than failing the call. Returns 0 on success, non-zero only

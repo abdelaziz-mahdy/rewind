@@ -441,20 +441,23 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
      * BLACK (2026-07-21, R.E.P.O. via CrossOver: window 17468, a 500x500
      * off-screen window, preceded the layer-26 full-display game window
      * 17481). Collect candidates, then per app keep the best, ranked:
-     * display-covering (the game surface) > on-screen > larger area >
-     * HIGHER window id. First-seen app order is preserved for the output.
+     * on-screen > larger area > LOWER window id. First-seen app order is
+     * preserved for the output.
      *
-     * The last two keys are not tie-breaker padding — native League needs
-     * both. Its game process keeps SEVERAL display-covering windows of the
-     * IDENTICAL size alive at once (verified live 2026-07-24, pid 84990 on
-     * a 3024x1890 display: 21595 and 21724 both 3024x1890 and both
-     * reporting on-screen, plus 21725 the same size but off-screen). Only
-     * the newest on-screen one renders; the older ones are abandoned
-     * surfaces left over from the loading-screen-to-gameplay transition,
-     * and capturing one yields pure black (a whole session of clips came
-     * out at YAVG=16.0). CGWindowIDs increase monotonically within a
-     * session, so "highest id" is "most recently created" — but it must
-     * rank BELOW on-screen, or the off-screen 21725 would win. */
+     * The last key is not tie-breaker padding — native League needs it. In
+     * exclusive fullscreen it shows TWO on-screen windows of the identical
+     * size, on the same layer: the game, created once at launch, and a
+     * black cover that macOS replaces every time the player switches back
+     * to the game. Recorded one by one in a live match (2026-12-22): 11015
+     * (oldest) was the game, 11084 (newest) pure black. The rule used to be
+     * the reverse, from a July session in which every window recorded black
+     * for an unrelated reason (libobs did not know them; see CLAUDE.md).
+     *
+     * Area ranks above "covers a display" because, while the player is
+     * alt-tabbed, League's game window keeps its full size but moves
+     * off-origin, and two smaller helper windows cover the display instead.
+     * Preferring those re-aimed the capture at a black window on every
+     * alt-tab. */
     struct rw_cand {
         char key[384];
         char bundle_id[128];
@@ -464,7 +467,6 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
         pid_t pid;
         uint32_t window_id;
         int on_screen;
-        int covers_display;
         double area;
     } cands[128];
     int cand_count = 0;
@@ -551,7 +553,7 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
          * the rw_cand note for the ranking); the app's first-seen slot (and
          * thus output order) is preserved. */
         char covered_display[128] = "";
-        int covers = rw_rect_covers_a_display(bounds, covered_display, sizeof(covered_display));
+        rw_rect_covers_a_display(bounds, covered_display, sizeof(covered_display));
         double area = (double)bounds.size.width * (double)bounds.size.height;
         int idx = -1;
         for (int c = 0; c < cand_count; c++) {
@@ -563,10 +565,9 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
         } else {
             struct rw_cand *cur = &cands[idx];
             int better;
-            if (covers != cur->covers_display)      better = covers > cur->covers_display;
-            else if (on_screen != cur->on_screen)   better = on_screen > cur->on_screen;
+            if (on_screen != cur->on_screen)        better = on_screen > cur->on_screen;
             else if (area != cur->area)             better = area > cur->area;
-            else                                    better = window_id > cur->window_id;
+            else                                    better = window_id < cur->window_id;
             if (!better) continue;
         }
         struct rw_cand *e = &cands[idx];
@@ -577,7 +578,6 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
         e->pid = pid;
         e->window_id = window_id;
         e->on_screen = on_screen;
-        e->covers_display = covers;
         e->area = area;
         snprintf(e->display_uuid, sizeof(e->display_uuid), "%s", covered_display);
     }
@@ -612,10 +612,31 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
     return 0;
 }
 
+/* The bundle id whose sound "Game only" records: the app owning the captured
+ * window, else the captured app. Empty when neither is set, or when the
+ * window belongs to a CrossOver/Wine game (no bundle id, so ScreenCaptureKit
+ * cannot single its sound out). */
+static void rw_audio_target_bundle(char *out, size_t cap) {
+    snprintf(out, cap, "%s", g_window_id ? "" : g_app_bundle_id);
+    if (!g_window_id) return;
+    CFArrayRef info = CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, g_window_id);
+    if (!info) return;
+    if (CFArrayGetCount(info) > 0) {
+        CFDictionaryRef w = (CFDictionaryRef)CFArrayGetValueAtIndex(info, 0);
+        CFNumberRef num = (CFNumberRef)CFDictionaryGetValue(w, kCGWindowOwnerPID);
+        pid_t pid = 0;
+        char name[256];
+        if (num && CFNumberGetValue(num, kCFNumberIntType, &pid) &&
+            !bundle_info_for_pid(pid, out, cap, name, sizeof(name), NULL, 0))
+            out[0] = '\0';
+    }
+    CFRelease(info);
+}
+
 /* (Re)builds the channel-1 audio source to match g_audio_mode:
  *   OFF -> no source.
  *   ALL -> every app's desktop audio.
- *   APP -> only the captured app's audio; if no app capture target is set,
+ *   APP -> only the captured game's audio; if no app or window is captured,
  *          there's nothing to target, so it falls back to silence (logged)
  *          rather than leaking all desktop audio the user opted out of.
  * Safe to call before or after the pipeline exists.
@@ -632,14 +653,16 @@ void rw_plat_rebuild_system_audio(void) {
 
     obs_data_t *s = obs_data_create();
     if (g_audio_mode == AUDIO_MODE_APP) {
-        if (!g_app_bundle_id[0]) {
-            blog(LOG_WARNING, "rewind: app audio selected but no app capture "
-                              "source is set; capturing no audio");
+        char bundle[128];
+        rw_audio_target_bundle(bundle, sizeof(bundle));
+        if (!bundle[0]) {
+            blog(LOG_WARNING, "rewind: game-only audio selected but no app is "
+                              "captured; capturing no audio");
             obs_data_release(s);
             return;
         }
         obs_data_set_int(s, "type", 1); /* ScreenCaptureAudioApplicationStream */
-        obs_data_set_string(s, "application", g_app_bundle_id);
+        obs_data_set_string(s, "application", bundle);
     } else {
         obs_data_set_int(s, "type", 0); /* ScreenCaptureAudioDesktopStream */
     }
@@ -690,6 +713,9 @@ void rw_plat_pre_video_setup(const char *sdk_dir) {
 int rw_plat_init_capture_source(void) {
     obs_data_t *cs = obs_data_create();
     obs_data_set_bool(cs, "show_cursor", true);
+    /* List windows on every Space: a fullscreen game has its own, and it is
+     * not the active one while the user is in Rewind or alt-tabbed. */
+    obs_data_set_bool(cs, "show_hidden_windows", true);
     /* display_uuid is set regardless of which "type" ends up selected
      * below: ScreenCaptureApplicationStream ALSO resolves a target display
      * from display_uuid (mac-sck-video-capture.m's ScreenCaptureApplicationStream

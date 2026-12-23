@@ -12,6 +12,12 @@ class ClipLibrary extends ChangeNotifier {
   final Directory clipsDir;
   final List<Clip> _clips = [];
 
+  /// Clips the user deleted a moment ago and can still take back: gone from
+  /// [all], file untouched. The index lists them as `deleting`, so a quit
+  /// inside that moment finishes the delete at the next [load] rather than
+  /// finding an unknown video and adopting it as a new clip.
+  final List<Clip> _deleting = [];
+
   /// Notified after a clip's file is deleted via [deleteClip] — both
   /// user-initiated deletion and `StorageManager`'s automatic pruning route
   /// through it — so callers can clean up related on-disk state, e.g. a
@@ -50,6 +56,32 @@ class ClipLibrary extends ChangeNotifier {
     onClipDeleted?.call(clip);
     remove(clip);
     await save();
+  }
+
+  /// First half of a delete the user can undo: hides [clip] and keeps its
+  /// file until [finishDelete] or [undoDelete].
+  Future<void> beginDelete(Clip clip) async {
+    if (!_clips.remove(clip)) return;
+    _deleting.add(clip);
+    notifyListeners();
+    await save();
+  }
+
+  /// Puts back a clip hidden by [beginDelete].
+  Future<void> undoDelete(Clip clip) async {
+    if (!_deleting.remove(clip)) return;
+    _clips
+      ..add(clip)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    notifyListeners();
+    await save();
+  }
+
+  /// Deletes the file of a clip hidden by [beginDelete]. Does nothing if it
+  /// was put back.
+  Future<void> finishDelete(Clip clip) async {
+    if (!_deleting.remove(clip)) return;
+    await deleteClip(clip);
   }
 
   /// Tail of the write chain — every [save] appends to it, so index writes
@@ -123,8 +155,12 @@ class ClipLibrary extends ChangeNotifier {
   Future<void> _writeIndex() async {
     await clipsDir.create(recursive: true);
     final tmp = File('${_index.path}.tmp');
-    await tmp.writeAsString(const JsonEncoder.withIndent('  ')
-        .convert({'clips': _clips.map((c) => c.toJson()).toList()}));
+    await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert({
+      'clips': [
+        for (final c in _clips) c.toJson(),
+        for (final c in _deleting) {...c.toJson(), 'deleting': true},
+      ]
+    }));
     await tmp.rename(_index.path);
   }
 
@@ -142,6 +178,15 @@ class ClipLibrary extends ChangeNotifier {
         final j = jsonDecode(await index.readAsString()) as Map;
         for (final e in (j['clips'] as List? ?? const [])) {
           final clip = Clip.fromJson((e as Map).cast<String, dynamic>());
+          if (e['deleting'] == true) {
+            try {
+              File(clip.path).deleteSync();
+            } on FileSystemException {
+              // Already gone, or locked: a locked one is listed again below.
+            }
+            onClipDeleted?.call(clip);
+            continue;
+          }
           if (File(clip.path).existsSync()) {
             lib._clips.add(clip);
             // Canonicalize so the disk scan below recognizes the same file

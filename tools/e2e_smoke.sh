@@ -70,8 +70,13 @@ trap 'restore_settings; kill $CAFF_PID 2>/dev/null || true' EXIT
 # The replay (.save-now) leg must be judged on NON-recording clips only —
 # rewind-rec-*.mp4 comes from the recording leg and previously satisfied the
 # same *.mp4 glob, letting a dead replay buffer pass the whole test.
-count_replay_clips() { ls "$CLIPS_DIR"/*.mp4 2>/dev/null | grep -cv 'rewind-rec-' || true; }
-BEFORE_COUNT=$(count_replay_clips)
+# Judged by "a clip newer than this marker exists", not by a count: once the
+# user's storage cap is reached, every save evicts an old clip (the
+# coordinator enforces the cap after each save), so the count never grows.
+MARKER="$(mktemp /tmp/rewind_e2e_marker.XXXXXX)"
+new_replay_clip() {
+  find "$CLIPS_DIR" -maxdepth 1 -name '*.mp4' ! -name 'rewind-rec-*' -newer "$MARKER" 2>/dev/null | head -1
+}
 
 echo "==> Launching $APP (log: $LOG)"
 open --stdout "$LOG" --stderr "$LOG" "$APP"
@@ -82,7 +87,7 @@ touch "$CLIPS_DIR/.save-now"
 sleep 12   # save is async; generous bound
 
 echo "==> Recording leg: start, wait, stop via the debug toggle"
-REC_BEFORE=$(ls "$CLIPS_DIR"/rewind-rec-*.mp4 2>/dev/null | wc -l | tr -d ' ')
+REC_BEFORE=$( (ls "$CLIPS_DIR"/rewind-rec-*.mp4 2>/dev/null || true) | wc -l | tr -d ' ')
 touch "$CLIPS_DIR/.record-toggle"
 sleep 6
 touch "$CLIPS_DIR/.record-toggle"
@@ -92,7 +97,7 @@ sleep 8   # stop + muxer finalize + index
 # — thumbnail generation runs in-process (headless media_kit/libmpv) after
 # a clip is indexed, so killing the app too early would race it.
 
-REC_AFTER=$(ls "$CLIPS_DIR"/rewind-rec-*.mp4 2>/dev/null | wc -l | tr -d ' ')
+REC_AFTER=$( (ls "$CLIPS_DIR"/rewind-rec-*.mp4 2>/dev/null || true) | wc -l | tr -d ' ')
 [[ "$REC_AFTER" -gt "$REC_BEFORE" ]] || fail "manual recording produced no rewind-rec-*.mp4 (see $LOG)"
 REC=$(ls -t "$CLIPS_DIR"/rewind-rec-*.mp4 | head -1)
 if command -v ffprobe >/dev/null 2>&1; then
@@ -109,9 +114,8 @@ if grep -qiE "permission is not granted|check if OBS has necessary screen captur
   fail "Screen Recording permission not effective for this launch (grant it to rewind.app and relaunch)"
 fi
 
-AFTER_COUNT=$(count_replay_clips)
-[[ "$AFTER_COUNT" -gt "$BEFORE_COUNT" ]] || fail "replay-buffer save produced no new clip in $CLIPS_DIR (buffer dead or paused? see $LOG)"
-CLIP=$(ls -t "$CLIPS_DIR"/*.mp4 | grep -v 'rewind-rec-' | head -1)
+CLIP=$(new_replay_clip)
+[[ -n "$CLIP" ]] || fail "replay-buffer save produced no new clip in $CLIPS_DIR (buffer dead or paused? see $LOG)"
 echo "==> New replay clip: $CLIP"
 
 if command -v ffprobe >/dev/null 2>&1; then

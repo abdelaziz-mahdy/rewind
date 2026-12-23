@@ -71,7 +71,7 @@ void main() {
     await t.pumpWidget(screen(stats: stats));
     await t.pump();
 
-    expect(find.text('5 K · 2 D · 9 A · 88 CS · 12.3 WS'), findsOneWidget);
+    expect(find.text('5 K · 2 D · 9 A · 88+ CS · 12.3 WS'), findsOneWidget);
   });
 
   testWidgets('the old standalone stats line is gone', (t) async {

@@ -227,7 +227,7 @@ class _LogRowState extends State<_LogRow> {
                 const SizedBox(width: 10),
                 Text(widget.time,
                     style: theme.textTheme.numeral
-                        .copyWith(fontSize: 11, color: tokens.textMuted)),
+                        .copyWith(fontSize: 12, color: tokens.textMuted)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(e.message ?? e.displayMessage,

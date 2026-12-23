@@ -130,10 +130,13 @@ class PerfMonitor {
       final intervalS =
           _interval.inMicroseconds / Duration.microsecondsPerSecond;
       if (intervalS > 0) cpuPct = (cpuDeltaS / intervalS) * 100;
-      obsTotalDelta = obsTotal - _lastObsTotalFrames!;
-      obsLaggedDelta = obsLagged - _lastObsLaggedFrames!;
-      voTotalDelta = voTotal - _lastVoTotalFrames!;
-      voSkippedDelta = voSkipped - _lastVoSkippedFrames!;
+      // libobs restarts these counters when the shim changes the render
+      // rate (pausing and resuming), so a drop means "counted from zero".
+      int since(int last, int now) => now < last ? now : now - last;
+      obsTotalDelta = since(_lastObsTotalFrames!, obsTotal);
+      obsLaggedDelta = since(_lastObsLaggedFrames!, obsLagged);
+      voTotalDelta = since(_lastVoTotalFrames!, voTotal);
+      voSkippedDelta = since(_lastVoSkippedFrames!, voSkipped);
     }
     _lastCpuUserS = cpuUserS;
     _lastCpuSysS = cpuSysS;

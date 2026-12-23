@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,7 @@ String eventBadge(GameEventKind kind) => kind.name
 /// week.
 ///
 /// The days bucket is not optional padding: without it this jumped straight
-/// from "23 h ago" to a bare `2026-07-29`, so one row of cards could carry two
+/// from "23 h ago" to a bare "Jul 29", so one row of cards could carry two
 /// different time systems ("16 H AGO" beside a date) and a three-day-old match
 /// made the reader convert a date to work out how old it was. A date only
 /// starts being the more useful answer once "N days ago" gets big enough to
@@ -36,8 +37,12 @@ String relativeAge(DateTime time, {DateTime? now}) {
   if (diff.inDays < 7) {
     return '${diff.inDays} ${diff.inDays == 1 ? 'day' : 'days'} ago';
   }
-  return '${time.year}-${time.month.toString().padLeft(2, '0')}-'
-      '${time.day.toString().padLeft(2, '0')}';
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final day = '${months[time.month - 1]} ${time.day}';
+  return time.year == (now ?? DateTime.now()).year ? day : '$day, ${time.year}';
 }
 
 /// "N.N MB" under 10 MB (one decimal), "N MB" at or above, "N.N GB" past a
@@ -309,7 +314,7 @@ class _ClipTileState extends State<ClipTile> {
           onFocusChange: (focused) => setState(() => _focused = focused),
           borderRadius: BorderRadius.circular(tokens.radiusCard),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: motion(context, const Duration(milliseconds: 120)),
             decoration: BoxDecoration(
               color: _hovering ? tokens.surfaceRaised : tokens.surface,
               borderRadius: BorderRadius.circular(tokens.radiusCard),
@@ -358,7 +363,8 @@ class _ClipTileState extends State<ClipTile> {
                           right: 4,
                           top: 4,
                           child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 120),
+                            duration: motion(
+                                context, const Duration(milliseconds: 120)),
                             // Dimmed at rest, not invisible: a fully hidden
                             // menu has zero affordance for anyone not
                             // already hovering the card.
@@ -465,30 +471,39 @@ class _ClipTileState extends State<ClipTile> {
         setState(() {});
         await widget.library.save();
       case _ClipAction.delete:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Delete clip?'),
-            content: const Text('This permanently deletes the clip file.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              // Destructive action reads as destructive — identical plain
-              // buttons invited misclicks on a permanent file delete.
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Delete'),
-              ),
-            ],
+        // The tile is gone from the tree by the time Undo is pressed, so
+        // everything it needs is read first.
+        final library = widget.library;
+        final clip = widget.clip;
+        final messenger = ScaffoldMessenger.of(context);
+        final tokens = context.rewindTokens;
+        final body = Theme.of(context).textTheme.body;
+        unawaited(library.beginDelete(clip));
+        // One Undo at a time: deleting another clip settles the previous one.
+        messenger.hideCurrentSnackBar();
+        final toast = messenger.showSnackBar(SnackBar(
+          key: const ValueKey('clipDeletedToast'),
+          behavior: SnackBarBehavior.floating,
+          width: 340,
+          duration: const Duration(seconds: 6),
+          // A toast with a button otherwise stays until it is pressed.
+          persist: false,
+          backgroundColor: tokens.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.radiusCard),
+            side: BorderSide(color: tokens.hairline),
           ),
-        );
-        if (confirmed == true) await widget.library.deleteClip(widget.clip);
+          content: Text('Clip deleted', style: body),
+          action: SnackBarAction(
+            label: 'Undo',
+            textColor: tokens.interactive,
+            onPressed: () => library.undoDelete(clip),
+          ),
+        ));
+        // Tied to the toast, not to a timer of its own, so Undo works for
+        // exactly as long as it is on screen.
+        await toast.closed;
+        await library.finishDelete(clip);
     }
   }
 
@@ -532,6 +547,7 @@ class _OverflowMenu extends StatelessWidget {
       ),
       child: PopupMenuButton<_ClipAction>(
         padding: EdgeInsets.zero,
+        tooltip: 'Clip actions',
         icon: const Icon(Icons.more_vert, size: 18, color: Colors.white),
         onSelected: onSelected,
         itemBuilder: (context) => [
@@ -540,8 +556,8 @@ class _OverflowMenu extends StatelessWidget {
               child: Text('Open in default player')),
           PopupMenuItem(
             value: _ClipAction.reveal,
-            child: Text(
-                Platform.isMacOS ? 'Reveal in Finder' : 'Reveal in Explorer'),
+            child:
+                Text(Platform.isMacOS ? 'Reveal in Finder' : 'Show in folder'),
           ),
           PopupMenuItem(
             value: _ClipAction.protect,

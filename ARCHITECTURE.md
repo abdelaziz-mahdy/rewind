@@ -32,6 +32,7 @@ Owns everything the user sees and most of the logic:
   `docs/superpowers/specs/2026-07-13-game-centric-redesign.md`, visual
   system in `docs/superpowers/specs/2026-07-25-broadcast-deck-design-system.md`,
   settings redesign rationale in the 2026-07-18 research pass.
+- **Update check** (`lib/src/update/`) — `UpdateChecker` asks GitHub's `releases/latest` at launch and daily, and exposes a newer version for the rail and Settings → About. Notify only: the download link is a constant, never a URL from the reply.
 - **Event watchers** (`lib/src/events/`) — per-game sources that emit `GameEvent`s. THREE source SHAPES exist so far: `LeagueEventWatcher`, which polls a **local, cert-pinned** HTTPS endpoint at `https://127.0.0.1:2999/liveclientdata/eventdata` (no credentials, only exists mid-match); `SteamAchievementWatcher`, which polls the **public, credentialed** Steam Web API (`api.steampowered.com`) for achievement unlocks — kept in the tree but no longer constructed, see below; and `SteamStatsWatcher` (maintainer decision 2026-07-19, replacing the Web API watcher as `source_builder.dart`'s actual Steam source), a **local file watcher**: no credentials, no network, discovers every Steam install on the machine and watches its `appcache/stats/` cache directly for achievement unlocks. All three are generic across EVERY Steam/League game rather than one title where applicable, and (Steam sources only) deliberately never "activate" through `GameRegistry`'s normal `isGameRunning` tick (they drive no capture/buffer-policy signal of their own; events are attributed to whatever game is otherwise detected active). See each class's doc for the full contrast.
 - **Clip coordinator** — subscribes to watchers and the global hotkey; decides when to call the capture engine to save a clip; records metadata into the clip library.
 - **FFI bindings** (`lib/src/obs/`) — thin Dart wrappers over the C shim,
@@ -68,7 +69,7 @@ threads, none of which may call into Dart. The perf monitor's existing tick
 collects it — no second timer — and every capture failure drains it
 immediately so the explanation sits beside the error.
 
-The shim is where OS-specific capture selection happens: on macOS it configures a ScreenCaptureKit-based source, on Windows a DXGI-duplication/Windows-Graphics-Capture source — but that choice is internal; the Dart-facing API is identical.
+A detected game is captured as its window; on macOS a fullscreen window that delivers no frames falls back to its display (`ClipCoordinator._tryAutoSwitch`). The shim is where OS-specific capture selection happens: on macOS it configures a ScreenCaptureKit-based source, on Windows a DXGI-duplication/Windows-Graphics-Capture source — but that choice is internal; the Dart-facing API is identical.
 
 **Mic processing chain** (shared `rewind_obs.c`, platform-neutral): the mic
 source carries an ordered private-filter chain — RNNoise
@@ -413,6 +414,13 @@ parser learns new lines): quit Rewind, then
 `dart run tools/warframe_reparse.dart <recordings folder>/.warframe [accountId]`
 (`rebuildWarframeHistory` in `lib/src/events/warframe/warframe_reparse.dart`).
 
+**Reading it back:** `readWarframeHistory`
+(`lib/src/events/warframe/warframe_history_reader.dart`) loads the history
+files for the "Mission history" page and skips a damaged one.
+`guessWarframeAccountId` finds the player's own account id: the only id
+present in every relic mission. With several candidates left it says
+nothing, and Settings only offers the id, never fills it in.
+
 **History schema, version 1** (`WarframeSession.toJson`). Times are ISO-8601
 UTC; any field can be `null` when the log didn't say.
 
@@ -493,6 +501,7 @@ Recording continuously and auto-clipping generates a lot of video, so storage ma
   - a **time window** (e.g. "keep the last 14 days"), and/or
   - **per-event caps** (e.g. "keep at most 50 simple-kill clips").
 - When a policy is exceeded, the manager prunes the **oldest, unprotected** clips first until back within budget.
+- **A manual delete can be undone while its toast is up.** `ClipLibrary.beginDelete` hides the clip and marks it `"deleting": true` in `clips.json`; `undoDelete` puts it back, `finishDelete` removes the file. If the app quits in between, the next `load` finishes the delete.
 - **Protected/pinned clips are never auto-deleted** — the user can pin a highlight and trust it stays. Manual deletion is always allowed.
 - Pruning runs after each new clip is saved and on a periodic sweep; it is idempotent and safe to run often.
 

@@ -46,6 +46,7 @@ import 'src/settings/learned_app_migration.dart';
 import 'src/sound/clip_sounds.dart';
 import 'src/tray/tray_service.dart';
 import 'src/ui/onboarding_screen.dart';
+import 'src/update/update_checker.dart';
 import 'src/ui/shell.dart';
 import 'src/ui/shell_destination.dart';
 import 'src/ui/theme.dart';
@@ -638,6 +639,9 @@ Future<void> main() async {
   // settings change below.
   registerCustomDisplayNames(_customDisplayNamesOf(settings));
 
+  final updates = UpdateChecker(enabled: () => settings.checkForUpdates)
+    ..start();
+
   runApp(RewindApp(
     coordinator: coordinator,
     library: library,
@@ -659,6 +663,7 @@ Future<void> main() async {
     onOpenClipsFolder: () => _openClipsFolder(clipsDir.path),
     settingsRevision: settingsRevision,
     steamStatus: steamStatus,
+    updateAvailable: updates.available,
     steamResolver: steamResolver,
     exeResolver: exeResolver,
     onSettingsChanged: (s) async {
@@ -703,6 +708,7 @@ Future<void> main() async {
       // (start() is idempotent) kept only for symmetry with the other
       // settings-driven re-wiring above/below.
       wireSteamWatchers();
+      updates.settingsChanged();
       // Tightened Storage limits apply immediately, not at the next save.
       storage.policy = RetentionPolicy.fromSettings(s);
       unawaited(storageSweep());
@@ -838,6 +844,9 @@ class RewindApp extends StatefulWidget {
   /// Forwarded to `Shell.steamStatus` — see that field's doc.
   final ValueListenable<String?>? Function()? steamStatus;
 
+  /// Forwarded to `Shell.updateAvailable`.
+  final ValueListenable<String?>? updateAvailable;
+
   /// Forwarded to `Shell.steamResolver` — resolves real game icons/names
   /// from the local Steam library for the Running-now list and home
   /// detected-game suggestions.
@@ -874,6 +883,7 @@ class RewindApp extends StatefulWidget {
     this.onRelaunch,
     this.onboardingActive,
     this.steamStatus,
+    this.updateAvailable,
     this.steamResolver,
     this.exeResolver,
     super.key,
@@ -956,6 +966,7 @@ class _RewindAppState extends State<RewindApp> {
               thumbnails: widget.thumbnails,
               ddragon: widget.ddragon,
               steamStatus: widget.steamStatus,
+              updateAvailable: widget.updateAvailable,
               steamResolver: widget.steamResolver,
               exeResolver: widget.exeResolver,
               initialDestination: _shellInitialDestination,

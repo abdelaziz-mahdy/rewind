@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../coordinator/clip_coordinator.dart';
 import '../../clip/clip_library.dart';
+import '../../update/update_checker.dart' show kLatestReleaseUrl;
 import '../game_directory.dart';
 import '../shell_destination.dart';
+import '../system_settings.dart' show openUrl;
 import '../theme.dart';
 import 'focus_ring.dart';
 import 'game_tile_avatar.dart';
@@ -47,6 +49,9 @@ class NavRail extends StatelessWidget {
   /// don't need to wire it.
   final ValueListenable<int>? settingsRevision;
 
+  /// The newer version on offer, null when there is none.
+  final ValueListenable<String?>? updateAvailable;
+
   final ShellDestination selected;
   final ValueChanged<ShellDestination> onSelect;
   final VoidCallback onOpenLogs;
@@ -57,6 +62,7 @@ class NavRail extends StatelessWidget {
     this.compact = false,
     this.recorder,
     this.settingsRevision,
+    this.updateAvailable,
     required this.selected,
     required this.onSelect,
     required this.onOpenLogs,
@@ -66,10 +72,12 @@ class NavRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final revision = settingsRevision;
+    final update = updateAvailable;
     final listenable = Listenable.merge([
       library,
       coordinator.activeGameIds,
       if (revision != null) revision,
+      if (update != null) update,
     ]);
     return ListenableBuilder(
       listenable: listenable,
@@ -159,6 +167,15 @@ class NavRail extends StatelessWidget {
             onTap: () => onSelect(const SupportedGamesDestination()),
           ),
           Divider(height: 1, color: tokens.hairline),
+          if (updateAvailable?.value case final version?)
+            _NavItem(
+              key: const ValueKey('navItem:update'),
+              icon: Icons.download_outlined,
+              label: 'Get Rewind $version',
+              compact: compact,
+              selected: false,
+              onTap: () => openUrl(kLatestReleaseUrl),
+            ),
           _NavItem(
             key: const ValueKey('navItem:settings'),
             icon: Icons.settings_outlined,

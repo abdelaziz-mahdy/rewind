@@ -102,6 +102,14 @@ void main() {
       find.descendant(of: summaryCard(), matching: f);
 
   group('session grouping', () {
+    testWidgets('only the Warframe page offers Mission history', (t) async {
+      final button = find.byKey(const ValueKey('missionHistoryButton'));
+      await _pump(t, _app(hub(gameId: 'valorant')));
+      expect(button, findsNothing);
+      await _pump(t, _app(hub(gameId: 'app:warframe')));
+      expect(button, findsOneWidget);
+    });
+
     testWidgets(
         'clips with distinct sessionAt stamps render under separate MATCH '
         'headers for a Live-Client-API game', (t) async {
@@ -136,7 +144,7 @@ void main() {
       expect(inList(find.text('MATCH')), findsNWidgets(2));
       // These clips are old enough that relativeAge() yields a date, so match
       // the separator the age Text always leads with rather than "AGO".
-      expect(inList(find.textContaining(' · 2026-07-')), findsNWidgets(2));
+      expect(inList(find.textContaining(' · JUL ')), findsNWidgets(2));
       expect(inList(find.text('2 clips')), findsOneWidget);
       expect(inList(find.text('1 clip')), findsOneWidget);
     });
@@ -224,7 +232,18 @@ void main() {
       await _pump(t, _app(hub(gameId: 'app:cs2')));
 
       expect(find.text('KNOWS WHEN YOU PLAY'), findsOneWidget);
-      expect(t.widget<Text>(detailLine()).data, 'Watching for cs2');
+      expect(t.widget<Text>(detailLine()).data,
+          'Waiting for Counter-Strike 2 to start.');
+    });
+
+    testWidgets('Warframe clips itself, and says so', (t) async {
+      coordinator.settings.setConfig(GameConfig(gameId: 'app:warframe'));
+      await _pump(t, _app(hub(gameId: 'app:warframe')));
+
+      expect(find.text('CLIPS ITSELF'), findsOneWidget);
+      expect(find.text('1 event'), findsOneWidget);
+      expect(find.textContaining('Rewind saves them while you play'),
+          findsOneWidget);
     });
 
     testWidgets('catalog game shows "Running now" while active', (t) async {

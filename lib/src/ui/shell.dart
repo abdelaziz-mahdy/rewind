@@ -137,6 +137,9 @@ class Shell extends StatefulWidget {
   /// doesn't wire it) shows Settings' plain idle line instead of a live one.
   final ValueListenable<String?>? Function()? steamStatus;
 
+  /// See `UpdateChecker.available`; drives the rail row and About's button.
+  final ValueListenable<String?>? updateAvailable;
+
   /// Seeds the Shell's starting destination -- used by onboarding's "Set up
   /// Steam achievements" shortcut, which finishes onboarding straight into
   /// `SettingsDestination(initialTab: 'Steam')` instead of the usual
@@ -177,6 +180,7 @@ class Shell extends StatefulWidget {
     this.thumbnails,
     this.ddragon,
     this.steamStatus,
+    this.updateAvailable,
     this.initialDestination,
     this.steamResolver,
     this.exeResolver,
@@ -261,10 +265,32 @@ class _ShellState extends State<Shell> {
     if (!mounted) return;
     final message = widget.coordinator.lastSaveError.value;
     if (message == null) return;
+    final tokens = context.rewindTokens;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: Theme.of(context).colorScheme.error,
-      content: Text("Couldn't save clip: $message"),
+      width: 340,
+      backgroundColor: tokens.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radiusCard),
+        side: BorderSide(color: tokens.danger),
+      ),
+      // The reason is libobs' own wording; it belongs in the log, which the
+      // coordinator has already written it to.
+      content: Row(
+        children: [
+          Icon(Icons.error_outline, size: 18, color: tokens.danger),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text("Couldn't save that clip.",
+                style: Theme.of(context).textTheme.body),
+          ),
+        ],
+      ),
+      action: SnackBarAction(
+        label: 'Open logs',
+        textColor: tokens.interactive,
+        onPressed: _openLogs,
+      ),
     ));
   }
 
@@ -346,7 +372,7 @@ class _ShellState extends State<Shell> {
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: theme.textTheme.numeral
-                      .copyWith(fontSize: 11, color: tokens.textMuted),
+                      .copyWith(fontSize: 12, color: tokens.textMuted),
                 ),
               ],
             ),
@@ -458,6 +484,7 @@ class _ShellState extends State<Shell> {
             activeIds: widget.coordinator.activeGameIds.value,
           ),
           steamStatus: widget.steamStatus?.call(),
+          updateAvailable: widget.updateAvailable,
           recorder: _recorder(),
         ),
     };
@@ -506,6 +533,7 @@ class _ShellState extends State<Shell> {
             compact: compactRail,
             recorder: _recorder(compact: compactRail),
             settingsRevision: widget.settingsRevision,
+            updateAvailable: widget.updateAvailable,
             selected: _destination,
             onSelect: _select,
             onOpenLogs: _openLogs,

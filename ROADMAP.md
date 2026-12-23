@@ -84,6 +84,7 @@ These shape every milestone:
       (mission-complete and relic-reward auto-clip, plus a persisted
       per-session history — see ARCHITECTURE.md → "Warframe session
       history").
+- [x] Warframe mission history page (missions, own relic rewards, trades)
 - [ ] Warframe mission cards (a `MatchPresentation` for Warframe sessions;
       needs a non-League stats payload first).
 - [ ] Optional community-contributed integrations folder

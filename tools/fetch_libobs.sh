@@ -31,7 +31,11 @@ DEPS_VERSION="2025-08-23"
 #   3: + obs-filters (compressor/limiter/noise suppression for the mic
 #      chain; without it obs_source_create_private() silently returns inert
 #      placeholder sources and mic auto-leveling does nothing)
-RECIPE_VERSION="3"
+#   4: + mac-capture source patch -- ScreenCaptureKit frames at canvas size
+#      in 8-bit BGRA (Patch 4/5 below)
+#   5: + mac-capture source patch -- a target opened after Rewind can be
+#      captured (Patch 5/5 below)
+RECIPE_VERSION="5"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/native/third_party/obs"
@@ -107,7 +111,7 @@ if [[ "$NEED_CLONE" == "1" ]]; then
   rm -rf "$SRC" "$SRC_TMP" "$BUILD" "$INSTALL" "$CLONE_TAG_MARKER"
   git clone --depth 1 --branch "$OBS_TAG" https://github.com/obsproject/obs-studio.git "$SRC_TMP"
 
-  # Patch 1/3: replace plugins/CMakeLists.txt with an allow-list.
+  # Patch 1/5: replace plugins/CMakeLists.txt with an allow-list.
   #
   # Upstream unconditionally calls check_obs_browser()/check_obs_websocket(),
   # which FATAL_ERROR unless the obs-browser/obs-websocket git submodules are
@@ -144,7 +148,7 @@ add_obs_plugin(obs-ffmpeg)
 add_obs_plugin(obs-filters)
 EOF
 
-  # Patch 2/3: skip the Qt6 prebuilt download.
+  # Patch 2/5: skip the Qt6 prebuilt download.
   #
   # obs-studio's dependency fetcher (cmake/macos/buildspec.cmake) always
   # fetches prebuilt+qt6+cef regardless of ENABLE_FRONTEND — Qt6 is several
@@ -167,7 +171,7 @@ assert old in text, "buildspec.cmake shape changed upstream; update tools/fetch_
 open(path, "w").write(text.replace(old, new, 1))
 PY
 
-  # Patch 3/3: skip libobs-metal.
+  # Patch 3/5: skip libobs-metal.
   #
   # It's Swift, and this tree doesn't wire up enable_language(Swift) for the
   # Xcode generator, so it fails with "CMake can not determine linker
@@ -189,6 +193,112 @@ new = (
 )
 assert old in text, "root CMakeLists.txt shape changed upstream; update tools/fetch_libobs.sh"
 open(path, "w").write(text.replace(old, new, 1))
+PY
+
+  # Patch 4/5: deliver ScreenCaptureKit frames at canvas size, in 8-bit BGRA.
+  #
+  # Upstream hard-codes the display/application stream to the display's full
+  # pixel size and to the 10-bit `l10r` format, and exposes no setting for
+  # either: OBS keeps Retina detail and P3 colour for users who composite
+  # sources on a canvas of any size (obsproject/obs-studio#10636, #7497).
+  # Rewind's canvas is capped (1080p by default) and records SDR, so that
+  # detail and gamut are discarded one step later anyway. Meanwhile every
+  # frame (3024x1964 x 4 bytes, ~66 fps on a 14" MacBook Pro) crosses
+  # WindowServer and the GPU — measured at ~27% rewind CPU during capture.
+  # Window streams size themselves from the window: see Patch 5/5.
+  # BGRA renders through the same DrawD65P3 path as l10r (sampled without
+  # sRGB decode, see libobs-opengl device_load_texture), so colour is
+  # unchanged; HDR canvases keep l10r.
+  python3 - "$SRC_TMP/plugins/mac-capture/mac-sck-video-capture.m" << 'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+
+old_info = "    struct obs_video_info video_info;\n    bool hasVideoInfo = obs_get_video_info(&video_info);\n"
+new_info = old_info + (
+    "\n"
+    "    /* Rewind: scale the stream down to fit the canvas (never up). */\n"
+    "    if (hasVideoInfo && sc->capture_type != ScreenCaptureWindowStream) {\n"
+    "        double src_w = (double) [sc->stream_properties width];\n"
+    "        double src_h = (double) [sc->stream_properties height];\n"
+    "        if (src_w > 0 && src_h > 0) {\n"
+    "            double scale = fmin(video_info.base_width / src_w, video_info.base_height / src_h);\n"
+    "            if (scale < 1.0) {\n"
+    "                [sc->stream_properties setWidth:((size_t) (src_w * scale)) & ~(size_t) 1];\n"
+    "                [sc->stream_properties setHeight:((size_t) (src_h * scale)) & ~(size_t) 1];\n"
+    "            }\n"
+    "        }\n"
+    "    }\n"
+)
+assert text.count(old_info) == 1, "mac-sck-video-capture.m video_info shape changed upstream; update tools/fetch_libobs.sh"
+text = text.replace(old_info, new_info, 1)
+
+old_fmt = "    [sc->stream_properties setPixelFormat:l10r_type];\n"
+new_fmt = (
+    "    /* Rewind: 8-bit BGRA unless the canvas is HDR. */\n"
+    "    bool rewind_hdr = hasVideoInfo &&\n"
+    "                      (video_info.colorspace == VIDEO_CS_2100_PQ || video_info.colorspace == VIDEO_CS_2100_HLG);\n"
+    "    [sc->stream_properties setPixelFormat:rewind_hdr ? l10r_type : kCVPixelFormatType_32BGRA];\n"
+)
+assert text.count(old_fmt) == 1, "mac-sck-video-capture.m pixel-format shape changed upstream; update tools/fetch_libobs.sh"
+text = text.replace(old_fmt, new_fmt, 1)
+open(path, "w").write(text)
+PY
+
+  # Patch 5/5: capture windows and apps that opened after Rewind did.
+  #
+  # Upstream asks ScreenCaptureKit for the shareable windows/apps when the
+  # source is created, and after that only when its properties dialog opens.
+  # Rewind has no such dialog: it creates one source at launch and re-aims it
+  # with obs_source_update(). Every game started later was therefore missing
+  # from the list -- "Invalid target window ID" for a live window, an empty
+  # filter for a live app -- and recorded black. Refresh the list on every
+  # update. The wait sits before obs_enter_graphics() so the enumeration
+  # never stalls the compositor.
+  #
+  # Window streams also resize themselves to the window's full pixel size
+  # after the first frame; fit that to the canvas like Patch 4/5 does.
+  python3 - "$SRC_TMP/plugins/mac-capture" << 'PY'
+import sys
+
+def patch(name, old, new):
+    path = sys.argv[1] + "/" + name
+    text = open(path).read()
+    assert text.count(old) == 1, name + " shape changed upstream; update tools/fetch_libobs.sh"
+    open(path, "w").write(text.replace(old, new, 1))
+
+patch(
+    "mac-sck-video-capture.m",
+    "    obs_enter_graphics();\n\n    destroy_screen_stream(sc);\n"
+    "    sc->capture_type = capture_type;\n",
+    "    /* Rewind: the target may have opened after the list was last read. */\n"
+    "    screen_capture_build_content_list(sc, capture_type == ScreenCaptureDisplayStream);\n"
+    "    os_sem_wait(sc->shareable_content_available);\n"
+    "    os_sem_post(sc->shareable_content_available);\n"
+    "\n"
+    "    obs_enter_graphics();\n\n    destroy_screen_stream(sc);\n"
+    "    sc->capture_type = capture_type;\n",
+)
+# A failed refresh must leave an empty list, not a pointer to the freed one.
+patch(
+    "mac-sck-common.m",
+    "    [sc->shareable_content release];\n",
+    "    [sc->shareable_content release];\n    sc->shareable_content = nil;\n",
+)
+patch(
+    "mac-sck-common.m",
+    "                window_rect.size.height = content_rect.size.height / points_to_pixels * scale_factor;\n",
+    "                window_rect.size.height = content_rect.size.height / points_to_pixels * scale_factor;\n"
+    "\n"
+    "                /* Rewind: scale the stream down to fit the canvas (never up). */\n"
+    "                struct obs_video_info video_info;\n"
+    "                if (window_rect.size.width > 0 && window_rect.size.height > 0 && obs_get_video_info(&video_info)) {\n"
+    "                    double scale = fmin(1.0, fmin(video_info.base_width / window_rect.size.width,\n"
+    "                                                  video_info.base_height / window_rect.size.height));\n"
+    "                    window_rect.size.width = (double) (((size_t) (window_rect.size.width * scale)) & ~(size_t) 1);\n"
+    "                    window_rect.size.height = (double) (((size_t) (window_rect.size.height * scale)) & ~(size_t) 1);\n"
+    "                }\n",
+)
 PY
 
   mv "$SRC_TMP" "$SRC"

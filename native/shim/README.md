@@ -62,10 +62,16 @@ selected at compile time by two independent switches:
    macos` dev builds, whose build products stay nested under the repo
    root). The shim's own directory is resolved via `dladdr` on one of its
    exported symbols — it does not assume any fixed install location.
-2. **`obs_startup` + `obs_reset_video`/`obs_reset_audio`.** Base/output
-   resolution comes from `CGDisplayPixelsWide/High(CGMainDisplayID())`
-   (CoreGraphics), not a hardcoded value; 1920x1080 is only a last-resort
-   fallback if the query returns 0. `graphics_module` is passed as an
+2. **`obs_startup` + `obs_reset_video`/`obs_reset_audio`.** The display
+   size comes from `CGDisplayModeGetPixelWidth/Height` (physical pixels),
+   not a hardcoded value; 1920x1080 is only a last-resort fallback if the
+   query returns 0. Base (canvas) and output resolution are BOTH that size
+   capped to `max_height` (1080 by default), so there is no canvas-to-output
+   scale pass. The ScreenCaptureKit stream itself is also delivered at the
+   canvas size in 8-bit BGRA, by a patch `tools/fetch_libobs.sh` applies to
+   the vendored mac-capture plugin (upstream hard-codes full display pixels
+   in 10-bit `l10r` and exposes no setting for either). Window streams
+   get the same treatment once their first frame reports the window's size. `graphics_module` is passed as an
    **absolute path** to `libobs-opengl.dylib`, not the bare name
    `"libobs-opengl"` — see "Deviations from a naive port" below for why.
    That absolute path is resolved by `find_graphics_module_path()`,
@@ -209,10 +215,13 @@ pinned tag (32.1.2), not assumed from memory:
   `ScreenCaptureDisplayStream`/`ScreenCaptureWindowStream`/
   `ScreenCaptureApplicationStream`) and `"application"` (string, a bundle
   id, matched against `SCRunningApplication.bundleIdentifier` in
-  `shareable_content.applications`). Only display (`0`) and application
-  (`2`) are wired up — window (`1`, keyed by `"window"`, a `CGWindowID` —
-  see the same file) is out of scope for this task, deliberately not
-  implemented.
+  `shareable_content.applications`). All three are wired up; window (`1`) is
+  keyed by `"window"`, a `CGWindowID`, and is the route auto-switch uses
+  for a detected game.
+  - **The window/app list is refreshed on every re-aim** by Patch 5/5 in
+    `tools/fetch_libobs.sh`. Upstream reads it once, at source creation, so
+    any target opened later recorded black. `show_hidden_windows` is set so
+    the list also covers other Spaces.
   - **Application capture still needs `"display_uuid"`.** `init_screen_stream`'s
     `ScreenCaptureApplicationStream` case calls `get_target_display()`
     (backed by `sc->display`, set every `.update` from

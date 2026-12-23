@@ -1883,6 +1883,25 @@ void main() {
     expect(seg.selected, {'15'});
   });
 
+  testWidgets('About: the update check is on by default and can be turned off',
+      (t) async {
+    final settings = AppSettings();
+    var saves = 0;
+    await t.pumpWidget(_app(SettingsScreen(
+      settings: settings,
+      onChanged: (_) async => saves++,
+      displays: const [],
+    )));
+    await openPage(t, 'About');
+    expect(find.byKey(const ValueKey('getUpdateButton')), findsNothing);
+    expect(settings.checkForUpdates, isTrue);
+
+    await t.tap(find.byKey(const ValueKey('checkForUpdatesSwitch')));
+    await t.pump();
+    expect((settings.checkForUpdates, saves), (false, 1));
+    expect(AppSettings.fromJson(settings.toJson()).checkForUpdates, isFalse);
+  });
+
   testWidgets('About shows Riot\'s required legal boilerplate verbatim',
       (t) async {
     // Riot's Developer API Policy REQUIRES this text, unmodified, "in a

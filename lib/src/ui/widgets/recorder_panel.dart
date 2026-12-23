@@ -539,7 +539,7 @@ class _StateChip extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
                                   style: theme.textTheme.numeral.copyWith(
-                                      fontSize: 10, color: tokens.textDim),
+                                      fontSize: 12, color: tokens.textDim),
                                 ),
                               ],
                             ),
@@ -642,11 +642,8 @@ class BufferReadout extends StatelessWidget {
                           style: theme.textTheme.numeral
                               .copyWith(fontSize: 13, color: tokens.text)),
                       Text(filling ? 'BUFFER · FILLING' : 'BUFFER',
-                          style: theme.textTheme.micro.copyWith(
-                            fontSize: 8,
-                            letterSpacing: 1.4,
-                            color: tokens.textDim,
-                          )),
+                          style: theme.textTheme.micro
+                              .copyWith(color: tokens.textDim)),
                     ],
                   ),
                   const SizedBox(width: 8),

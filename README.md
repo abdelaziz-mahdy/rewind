@@ -88,7 +88,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 - Rolling replay buffer (RAM-backed) — **working on macOS**; a Windows real-capture backend exists and compiles in CI but is **untested on real hardware**
 - **Manual hotkey clip** ("clip that") saving the last **15s / 30s / 60s / custom** — configurable **per game**, hotkey set by pressing it
 - **Manual recording**: a deck button and a dedicated hotkey (default **Alt+F9**) start/stop a continuous recording, independent of the replay buffer, with a live elapsed-time readout and a matching tray item
-- **Automatic game detection** (process catalog + per-app watchers) with **auto-follow capture**: start a game and recording switches to it
+- **Automatic game detection** (process catalog + per-app watchers) with **auto-follow capture**: start a game and recording switches to its window, so clips hold the game and not your desktop
 - **Game-centric library**: each game is a destination — its clips, event filters, detection status, and settings in one hub
 - Capture a **specific display or application**, switchable from the main screen
 - **In-app playback** (media_kit) and event-type badges on every clip
@@ -97,6 +97,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 - **Per-match League tracker**: live K/D/A, creep score, and ward score (polled from the Live Client Data API), champion portrait + skin name and final item build (Data Dragon art), and each teammate's/opponent's champion **and in-game name**, shown on every match card and its detail screen
 - **Real game icons in the rail** — read from each game's installed app bundle at runtime, or, for Steam games with no macOS bundle (CrossOver/Wine titles like R.E.P.O.), from the local Steam library's own cached art; no bundled artwork (League keeps its monogram: its app icon is Riot's official logo, which Riot's asset policy excludes even though champion/item art is explicitly permitted)
 - Hardware-accelerated encoding (Apple VideoToolbox on macOS; NVENC → AMF → Quick Sync → x264 fallback ladder on Windows, untested on hardware)
+- **Update notice** — asks GitHub once a day whether a newer version exists and links to it; never installs by itself, can be turned off
 - Menu-bar / tray background operation, in-app logs, precise permission diagnostics
 
 ## Supported games (event auto-clipping)

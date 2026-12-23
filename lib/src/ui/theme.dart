@@ -101,8 +101,14 @@ ThemeData rewindTheme() {
         backgroundColor: tokens.interactive,
         foregroundColor: tokens.bg,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        textStyle:
-            const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.1),
+        // The family is not inherited from ThemeData here; without it every
+        // primary button fell back to the OS font.
+        textStyle: const TextStyle(
+          fontFamily: kRewindUiFont,
+          fontWeight: FontWeight.w700,
+          fontVariations: [FontVariation('wght', 700)],
+          letterSpacing: 0.1,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusControl),
         ),
@@ -161,6 +167,13 @@ ThemeData rewindTheme() {
     dialogTheme: DialogThemeData(
       backgroundColor: tokens.surfaceRaised,
       surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(
+        fontFamily: kRewindDisplayFont,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        fontVariations: const [FontVariation('wght', 700)],
+        color: tokens.text,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusCard),
       ),
@@ -508,16 +521,17 @@ extension RewindTypography on TextTheme {
         fontVariations: _wght(600),
       );
 
-  /// Section labels, event badges ("GAMES", "LIVE"): 11/w700, tracked 1.2.
+  /// Section labels, event badges ("GAMES", "LIVE"): 12/w700, tracked 1.
+  /// 12 is the floor for ALL text (`test/ui/design_rules_test.dart`).
   /// Callers still uppercase the string themselves — this only sets the type
   /// treatment. Stays on the UI face: the display face's tracking is too
-  /// tight to survive at 11 px with letter-spacing applied on top.
+  /// tight to survive at 12 px with letter-spacing applied on top.
   TextStyle get micro => (labelSmall ?? const TextStyle()).copyWith(
         fontFamily: kRewindUiFont,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w700,
         fontVariations: _wght(700),
-        letterSpacing: 1.2,
+        letterSpacing: 1,
       );
 
   /// EVERY digit in the app at body scale: timecodes, durations, sizes,
@@ -628,3 +642,9 @@ Color legibleOn(Color color, Color surface, {double minRatio = 4.5}) {
   }
   return hsl.toColor();
 }
+
+/// [duration], or zero when the system asks for reduced motion. Flutter
+/// honours that setting only for its own route transitions, so every implicit
+/// animation in the app takes its duration from here.
+Duration motion(BuildContext context, Duration duration) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;

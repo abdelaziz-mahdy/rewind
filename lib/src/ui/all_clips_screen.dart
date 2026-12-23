@@ -572,10 +572,10 @@ class _BufferDiagram extends StatelessWidget {
                 children: [
                   Text('-$seconds s',
                       style: theme.textTheme.numeral
-                          .copyWith(fontSize: 10, color: tokens.textDim)),
+                          .copyWith(fontSize: 12, color: tokens.textDim)),
                   Text('NOW',
                       style: theme.textTheme.micro
-                          .copyWith(fontSize: 9, color: tokens.textDim)),
+                          .copyWith(color: tokens.textDim)),
                 ],
               ),
             ),

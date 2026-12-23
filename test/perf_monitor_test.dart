@@ -109,6 +109,33 @@ void main() {
     expect(second['game'], 'league_of_legends');
   });
 
+  test('frame counters that restart from zero never give negative deltas', () {
+    final engine = FakeCaptureEngine()
+      ..perfStatsJsonValue = _statsJson(obsTotal: 700, voTotal: 700);
+    final monitor = PerfMonitor(
+      engine: engine,
+      activeGameGetter: () => null,
+      logsDir: tmp,
+      now: () => DateTime(2026, 1, 1),
+    );
+    monitor.start();
+    monitor.sampleOnce();
+    // Pausing the capture restarts libobs' counters.
+    engine.perfStatsJsonValue = _statsJson(obsTotal: 90, obsLagged: 2);
+    monitor.sampleOnce();
+    monitor.dispose();
+
+    final file = tmp
+        .listSync()
+        .whereType<File>()
+        .singleWhere((f) => f.path.endsWith('.jsonl'));
+    final last =
+        jsonDecode(file.readAsLinesSync().last) as Map<String, dynamic>;
+    expect(last['obs_total_frames_delta'], 90);
+    expect(last['obs_lagged_frames_delta'], 2);
+    expect(last['vo_total_frames_delta'], 0);
+  });
+
   test('null engine still writes a line with zeroed stats and the active game',
       () {
     final monitor = PerfMonitor(
