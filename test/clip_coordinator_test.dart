@@ -2109,33 +2109,78 @@ void main() {
       expect(h.engine.captureAppCalls, isEmpty);
     });
 
+    const fullscreenGameApp = AppInfo(
+      bundleId: gameBundleId,
+      name: 'LeagueofLegends',
+      pid: 7002,
+      onScreen: true,
+      windowId: 4242,
+      displayUuid: 'display-1',
+    );
+
     test(
-        'a FULLSCREEN match (its window covers a display) is captured as '
-        'that DISPLAY, not as a window', () async {
-      final h = buildHarness(interval: const Duration(milliseconds: 5));
-      const fullscreenGameApp = AppInfo(
-        bundleId: gameBundleId,
-        name: 'LeagueofLegends',
-        pid: 7002,
-        onScreen: true,
-        windowId: 4242,
-        displayUuid: 'display-1',
-      );
+        'a FULLSCREEN match is captured as its WINDOW, so a clip never shows '
+        'notifications or the desktop', () async {
+      final h = buildHarness(interval: const Duration(milliseconds: 20));
       h.engine.apps = const [clientApp, fullscreenGameApp];
+      h.engine.perfStatsJsonValue = '{"capture_width":1660}';
       h.source.running = true;
       await h.registry.tickNow();
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
 
-      expect(h.engine.captureDisplayCalls, ['display-1'],
-          reason: 'SCK window capture of League\'s fullscreen window records '
-              'black; display capture of the same seconds records frames');
-      expect(h.engine.captureWindowCalls, isEmpty);
-      expect(h.engine.captureAppCalls, [null],
-          reason: 'clears the app/window target so the display route wins');
+      expect(h.engine.captureWindowCalls, [4242]);
+      expect(h.engine.captureDisplayCalls, isEmpty);
+      expect(h.engine.captureAppCalls, isEmpty);
     });
 
     test(
-        'a live display binding is never downgraded to app capture when the '
+        'a fullscreen window that delivers no frames falls back to its display',
+        () async {
+      final h = buildHarness(interval: const Duration(milliseconds: 20));
+      h.engine.apps = const [clientApp, fullscreenGameApp];
+      h.engine.perfStatsJsonValue = '{"capture_width":0}';
+      h.source.running = true;
+      await h.registry.tickNow();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(h.engine.captureWindowCalls, [4242]);
+      expect(h.engine.captureDisplayCalls, ['display-1'],
+          reason: 'switched once, and stays there');
+      expect(h.engine.captureAppCalls, [null],
+          reason: 'clears the window target so the display route wins');
+
+      // A new window (loading screen to gameplay) gets its own chance.
+      h.engine.perfStatsJsonValue = '{"capture_width":1660}';
+      h.engine.apps = const [
+        AppInfo(
+          bundleId: gameBundleId,
+          name: 'LeagueofLegends',
+          pid: 7002,
+          onScreen: true,
+          windowId: 4243,
+          displayUuid: 'display-1',
+        ),
+      ];
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(h.engine.captureWindowCalls, [4242, 4243]);
+    });
+
+    test(
+        'a suspended or unknown capture source never triggers the display '
+        'fallback', () async {
+      for (final stats in ['{"capture_width":-1}', '{}', null]) {
+        final h = buildHarness(interval: const Duration(milliseconds: 20));
+        h.engine.apps = const [clientApp, fullscreenGameApp];
+        h.engine.perfStatsJsonValue = stats;
+        h.source.running = true;
+        await h.registry.tickNow();
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(h.engine.captureDisplayCalls, isEmpty, reason: '$stats');
+      }
+    });
+
+    test(
+        'a live window binding is never downgraded to app capture when the '
         'game stops reporting a window', () async {
       final h = buildHarness(interval: const Duration(milliseconds: 20));
       h.engine.apps = const [
@@ -2152,7 +2197,7 @@ void main() {
       h.source.running = true;
       await h.registry.tickNow();
       await Future<void>.delayed(Duration.zero);
-      expect(h.engine.captureDisplayCalls, ['display-1']);
+      expect(h.engine.captureWindowCalls, [4242]);
 
       // The game moves/resizes mid-match: no covering window, nothing
       // on-screen. App capture here is the known-black route.
@@ -2167,10 +2212,8 @@ void main() {
       ];
       await Future<void>.delayed(const Duration(milliseconds: 120));
 
-      expect(h.engine.captureAppCalls, [null],
-          reason: 'only the display route\'s own clearing call — no '
-              'downgrade to bundle-id app capture');
-      expect(h.engine.captureDisplayCalls, ['display-1']);
+      expect(h.engine.captureAppCalls, isEmpty);
+      expect(h.engine.captureWindowCalls, [4242]);
     });
 
     // Native League does not keep the window it starts a match with: the
@@ -2566,8 +2609,7 @@ void main() {
           reason: 'a setting doing its job is not an error');
       final notice = coordinator.lastSaveNotice.value;
       expect(notice, isNotNull);
-      expect(notice, contains('Only record while playing'),
-          reason: 'name the setting that caused it, so it can be changed');
+      expect(notice, contains('only records while a game is running'));
       expect(notice!.toLowerCase(), isNot(contains('buffer not running')),
           reason: "the shim's wording is not the user's");
     });

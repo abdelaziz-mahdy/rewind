@@ -690,6 +690,9 @@ void rw_plat_pre_video_setup(const char *sdk_dir) {
 int rw_plat_init_capture_source(void) {
     obs_data_t *cs = obs_data_create();
     obs_data_set_bool(cs, "show_cursor", true);
+    /* List windows on every Space: a fullscreen game has its own, and it is
+     * not the active one while the user is in Rewind or alt-tabbed. */
+    obs_data_set_bool(cs, "show_hidden_windows", true);
     /* display_uuid is set regardless of which "type" ends up selected
      * below: ScreenCaptureApplicationStream ALSO resolves a target display
      * from display_uuid (mac-sck-video-capture.m's ScreenCaptureApplicationStream

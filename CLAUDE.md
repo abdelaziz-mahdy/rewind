@@ -90,6 +90,21 @@ rewind/
 - **`obs-ffmpeg-mux` is a separate helper executable** spawned from next to
   the main binary; if missing, every save fails with "Failed to create
   process pipe". The fetch script ships it; the bundle phase places it.
+- **libobs lists capturable windows and apps ONCE, when the source is
+  created** — upstream refreshes that list only from its properties dialog,
+  which Rewind doesn't have. Every game opened after Rewind was therefore
+  unknown to it: `Invalid target window ID` for a live window, an empty
+  filter for a live app, both recording pure black while display capture of
+  the same seconds was fine. This was the real cause behind most of the
+  "window/app capture records black" history (2026-07-19, 07-24), which is
+  why fullscreen games were captured as their whole display until 0.2.8.
+  Patch 5/5 in `tools/fetch_libobs.sh` refreshes the list on every re-aim.
+  Any capture test must start the game AFTER Rewind, or it cannot see this.
+- **A game is captured as its WINDOW, fullscreen or not** (clips then hold no
+  notifications and no desktop on alt-tab). Display capture is only the
+  fallback for a fullscreen window that delivers no frames — detected by
+  `capture_width == 0` in `rewind_perf_stats_json`. Windows are fitted with
+  black bars (`OBS_BOUNDS_SCALE_INNER`), never stretched.
 - mac-capture source settings: `type` (0 display / 2 application),
   `display_uuid` (ALWAYS required, even for app capture), `application`
   (bundle id). Verified against the vendored source in
@@ -386,6 +401,9 @@ visual system superseded by `docs/superpowers/specs/2026-07-25-broadcast-deck-de
   the images are the artifact.
 
 **Testing gotchas:**
+- `test/ui/design_rules_test.dart` reads the UI source: no text under 12 px,
+  no literal font family (it would fall back to the OS font), and every
+  implicit animation takes its duration from `motion()`.
 - Never pipe `flutter test` through `tail`/`grep` when the exit code matters
   — pipes mask failures. Redirect to a file and `echo $?`.
 - Prefer bounded `pump(Duration(...))` over `pumpAndSettle` on shell/deck

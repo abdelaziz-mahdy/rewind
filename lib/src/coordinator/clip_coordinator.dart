@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -153,6 +154,14 @@ class ClipCoordinator {
   /// stream for nothing, and leaving a manual mid-game source pick alone
   /// (the user's explicit choice) falls out of the same check.
   String? _autoSwitchedTarget;
+
+  /// Consecutive aim ticks on which the bound fullscreen window had delivered
+  /// no frame, and the windows given up on because of it: those are captured
+  /// as their display (see [_tryAutoSwitch]). Window ids are never reused
+  /// within a login session, so the set needs no expiry.
+  int _emptyChecks = 0;
+  final Set<int> _framelessWindows = {};
+  static const _emptyChecksBeforeFallback = 3;
 
   /// How long [_indexClip] waits for a save-reported file to appear on disk
   /// before dropping it (the mux helper can lag the shim's path report
@@ -552,26 +561,44 @@ class ClipCoordinator {
     _scheduleAutoSwitch(a, attempt: attempt);
     if (!_mayAim(a, fresh: fresh)) return;
 
-    // A FULLSCREEN match is captured as its DISPLAY. Its window covers the
-    // whole screen, so the display's content is exactly the game — and it is
-    // the only route that actually delivers frames for one: SCK app capture
-    // composites onto one anchor display and records black (2026-07-19), and
-    // SCK window capture of native League's fullscreen window records black
-    // too (verified live 2026-07-24 mid-match — while display capture in the
-    // very same seconds of the same clip recorded real frames).
+    // Its WINDOW is the target, fullscreen or not: the clip then holds the
+    // game and nothing else — no notification sliding over it, and no
+    // desktop when the player alt-tabs. Capturing the whole display instead
+    // is only the fallback for a fullscreen window that delivers no frames.
+    //
+    // Fullscreen games used to go straight to display capture, because their
+    // window recorded black (League, 2026-07-24). libobs listed the
+    // capturable windows once, at launch, so any game opened later was
+    // unknown to it; `tools/fetch_libobs.sh` patches that. Measured
+    // 2026-12-22 with a test game in native-fullscreen, borderless and
+    // windowed modes, and one that swaps its fullscreen window like League.
     //
     // Deliberately NOT gated on [AppInfo.onScreen]: `kCGWindowIsOnscreen` is
     // false whenever the game's Space isn't the active one, and a fullscreen
-    // game always has its own Space. Requiring it made a live match fall
-    // straight back out of display capture (2026-07-24 19:59:58).
-    final fullscreen = match.displayUuid.isNotEmpty;
+    // game always has its own Space.
+    final coversDisplay = match.displayUuid.isNotEmpty;
+    if (coversDisplay &&
+        match.onScreen &&
+        _autoSwitchedGameId == a.gameId &&
+        _autoSwitchedTarget == 'w:${match.windowId}') {
+      _emptyChecks = _captureIsEmpty(capture) ? _emptyChecks + 1 : 0;
+      if (_emptyChecks >= _emptyChecksBeforeFallback) {
+        talker.warning('No frames from the window of ${match.name}; '
+            'capturing its display instead');
+        _framelessWindows.add(match.windowId);
+      }
+    }
+    final viaDisplay = coversDisplay &&
+        (match.windowId == 0 || _framelessWindows.contains(match.windowId));
 
     // Nothing changed since the last bind — re-issuing the same target would
     // rebuild the SCK stream for nothing (and a target the user picked by
     // hand mid-game is left alone for the same reason).
-    final target = fullscreen
+    final viaWindow = match.windowId != 0 &&
+        (match.onScreen || match.bundleId.isEmpty || coversDisplay);
+    final target = viaDisplay
         ? 'd:${match.displayUuid}'
-        : match.windowId != 0 && (match.onScreen || match.bundleId.isEmpty)
+        : viaWindow
             ? 'w:${match.windowId}'
             : 'a:${match.bundleId}';
     if (target == _autoSwitchedTarget && _autoSwitchedGameId == a.gameId) {
@@ -591,25 +618,20 @@ class ClipCoordinator {
       return;
     }
     _autoSwitchedTarget = target;
+    _emptyChecks = 0;
 
-    // Prefer capturing the matched WINDOW whenever it's actually on screen
-    // and has a real window id — window capture is display-agnostic. SCK
-    // APP capture composites the app's windows onto ONE anchor display
-    // (`display_uuid` is always required, see CLAUDE.md), so a fullscreen
-    // game on any other display records black-with-cursor (verified live
-    // 2026-07-19: League match, re-aim bound the right GameClient app, clip
-    // still black). Window capture of fullscreen games is the proven path —
-    // it's what every Wine/CrossOver game (empty bundle id) already uses.
-    // A hidden match (e.g. the League client pre-match, not on screen)
-    // keeps app capture: window-capturing an off-screen window shows
-    // nothing, while app capture at least follows it when it appears.
-    if (fullscreen) {
+    // Window capture is display-agnostic. SCK APP capture composites the
+    // app's windows onto ONE anchor display (`display_uuid` is always
+    // required, see CLAUDE.md), so a game on any other display records
+    // black-with-cursor (2026-07-19). It is kept only for a hidden match
+    // (e.g. the League client pre-match): window-capturing an off-screen
+    // window shows nothing, while app capture follows it when it appears.
+    if (viaDisplay) {
       capture.setCaptureDisplay(match.displayUuid);
       // Clears any window id AND the app target, leaving the display route
       // selected — see `rewind_set_capture_app`'s doc in the shim.
       capture.setCaptureApp(null);
-    } else if (match.windowId != 0 &&
-        (match.onScreen || match.bundleId.isEmpty)) {
+    } else if (viaWindow) {
       capture.setCaptureWindow(match.windowId);
     } else {
       capture.setCaptureApp(match.bundleId.isEmpty ? null : match.bundleId);
@@ -631,6 +653,19 @@ class ClipCoordinator {
     // (no `onSettingsChanged` hook is wired into the coordinator).
     if (!usesOfficialLogo(gameId: a.gameId, bundleId: match.bundleId)) {
       settings.configFor(a.gameId).iconPath ??= match.iconPath;
+    }
+  }
+
+  /// Whether the capture source has not delivered a single frame since it was
+  /// last aimed. False when the shim can't say (no engine data, older shim),
+  /// so a missing answer never triggers the display fallback.
+  bool _captureIsEmpty(CaptureEngine capture) {
+    final json = capture.perfStatsJson();
+    if (json == null) return false;
+    try {
+      return (jsonDecode(json) as Map<String, dynamic>)['capture_width'] == 0;
+    } on FormatException {
+      return false;
     }
   }
 
@@ -1234,12 +1269,11 @@ class ClipCoordinator {
           'while playing", or the tray\'s Pause). Not restarting it.');
       lastSaveNotice.value = null;
       lastSaveNotice.value =
-          'Nothing to clip yet — Rewind only records while a game is running, '
-          'so the last few seconds were not being kept. It starts by itself '
-          'when a game is detected, or turn off "Only record while playing" '
-          'in Settings to record all the time.';
+          'Nothing to clip yet. Rewind only records while a game is running.';
       return;
     }
+    // The snackbar only says that it failed; the reason lives here.
+    talker.error('Clip not saved: $msg');
     lastSaveError.value = null;
     lastSaveError.value = msg;
     _recoverIfBufferDied(msg);

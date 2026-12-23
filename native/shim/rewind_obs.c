@@ -716,12 +716,20 @@ static void rw_apply_mic_prefs(obs_source_t *mic) {
  * downscale; mild at the ~1.8x reduction ratios g_max_height typically
  * produces in practice.
  *
- * Bounds are OBS_BOUNDS_STRETCH sized to g_canvas_w/g_canvas_h (== out_w/
- * out_h, the canvas — see rewind_obs_init). When the display is uncapped,
- * g_canvas_w/h equal the source's own native size, so STRETCH is an
- * identity scale (harmless no-op), matching the "nothing changes when
- * g_max_height doesn't cap" requirement.
+ * Bounds are g_canvas_w/g_canvas_h (== out_w/out_h, the canvas — see
+ * rewind_obs_init). A DISPLAY has the canvas's own shape, so STRETCH only
+ * absorbs the rounding of the canvas size to even numbers. A WINDOW has
+ * whatever shape the game gave it: stretching a 4:3 or ultrawide window
+ * distorts it, so it is fitted inside the canvas with black bars instead
+ * (SCALE_INNER). Follows the target, so every setter calls it again.
  */
+static void rw_fit_capture(void) {
+    if (!g_capture_item) return;
+    int window = g_window_id != 0 || g_app_bundle_id[0];
+    obs_sceneitem_set_bounds_type(g_capture_item,
+                                  window ? OBS_BOUNDS_SCALE_INNER : OBS_BOUNDS_STRETCH);
+}
+
 void rw_attach_capture(obs_source_t *capture) {
     if (!g_capture_scene) {
         g_capture_scene = obs_scene_create("rewind-capture-scene");
@@ -736,7 +744,7 @@ void rw_attach_capture(obs_source_t *capture) {
 
     g_capture_item = obs_scene_add(g_capture_scene, capture);
     if (!g_capture_item) return;
-    obs_sceneitem_set_bounds_type(g_capture_item, OBS_BOUNDS_STRETCH);
+    rw_fit_capture();
     struct vec2 bounds = { (float)g_canvas_w, (float)g_canvas_h };
     obs_sceneitem_set_bounds(g_capture_item, &bounds);
     /* scale_filter left at its OBS_SCALE_DISABLE default — see doc comment
@@ -1584,6 +1592,7 @@ int rewind_set_capture_app(const char *bundle_id) {
     g_window_id = 0;
 
     rw_plat_on_capture_app_changed();
+    rw_fit_capture();
 
     /* App-audio mode targets the captured app — follow the new app (or fall
      * back to silence if this cleared it). */
@@ -1598,6 +1607,7 @@ int rewind_set_capture_app(const char *bundle_id) {
 int rewind_set_capture_window(uint32_t window_id) {
     g_window_id = window_id;
     rw_plat_on_capture_window_changed();
+    rw_fit_capture();
     set_error("");
     return 0;
 }
@@ -1647,13 +1657,18 @@ int rewind_perf_stats_json(char *json_out, int json_cap) {
     int gpu_util_pct = rw_plat_gpu_util_pct();
     int thermal_state = rw_plat_thermal_state();
 
+    /* The only way for the caller to tell a dead capture target from a live
+     * one: a source has no size until its first frame arrives. */
+    int capture_width = g_capture ? (int)obs_source_get_width(g_capture) : -1;
+
     int n = snprintf(json_out, (size_t)json_cap,
         "{\"cpu_user_s\":%.3f,\"cpu_sys_s\":%.3f,\"rss_bytes\":%lld,"
         "\"obs_total_frames\":%u,\"obs_lagged_frames\":%u,"
         "\"vo_total_frames\":%u,\"vo_skipped_frames\":%u,"
-        "\"obs_render_avg_ms\":%.2f,\"gpu_util_pct\":%d,\"thermal_state\":%d}",
+        "\"obs_render_avg_ms\":%.2f,\"gpu_util_pct\":%d,\"thermal_state\":%d,"
+        "\"capture_width\":%d}",
         cpu_user_s, cpu_sys_s, rss_bytes, obs_total, obs_lagged, vo_total, vo_skipped,
-        obs_render_avg_ms, gpu_util_pct, thermal_state);
+        obs_render_avg_ms, gpu_util_pct, thermal_state, capture_width);
     if (n < 0 || n >= json_cap) { set_error("perf stats truncated"); return 1; }
     set_error("");
     return 0;
