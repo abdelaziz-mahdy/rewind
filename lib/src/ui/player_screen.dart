@@ -13,6 +13,7 @@ import '../clip/clip_trimmer.dart';
 import '../clip/filmstrip.dart';
 import '../clip/match_stats.dart';
 import '../events/game_catalog.dart';
+import '../log/log.dart';
 import 'clip_file_actions.dart';
 import 'format_duration.dart';
 import 'theme.dart';
@@ -110,11 +111,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   StreamSubscription<double>? _volumeSub;
   StreamSubscription<String>? _errorSub;
 
-  /// The first playback error mpv reported, or null while playback is
-  /// healthy. A missing/corrupt clip file otherwise plays as an indefinite
+  /// Whether mpv reported a playback error (the detail is in the log). A missing/corrupt clip file otherwise plays as an indefinite
   /// black frame with a dead seek bar — this swaps the video area for an
   /// explanation and a fallback.
-  String? _playbackError;
+  bool _playbackFailed = false;
 
   /// Trim mode: while true the controls grow a range selector and a save
   /// row. [_trimRange] is in milliseconds within the clip; null until the
@@ -157,9 +157,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _errorSub = _player.stream.error.listen((message) {
       // First error wins — mpv often follows one root failure with a
       // cascade of secondary messages, and the first names the real cause.
-      if (mounted && _playbackError == null) {
-        setState(() => _playbackError = message);
-      }
+      if (_playbackFailed) return;
+      talker.error('Playback failed (${widget.clip.path}): $message');
+      if (mounted) setState(() => _playbackFailed = true);
     });
     _player.open(Media(widget.clip.path));
   }
@@ -187,7 +187,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool get _trimAvailable =>
       widget.library != null &&
       (widget.trimmer?.isSupported ?? false) &&
-      _playbackError == null;
+      !_playbackFailed;
 
   void _toggleTrimming() {
     if (_duration <= Duration.zero) return;
@@ -322,11 +322,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
             _Header(clip: widget.clip),
             Expanded(
               child: Center(
-                child: _playbackError != null
-                    ? _PlaybackErrorPanel(
-                        message: _playbackError!,
-                        clip: widget.clip,
-                      )
+                child: _playbackFailed
+                    ? const _PlaybackErrorPanel()
                     : Video(
                         controller: _controller,
                         // media_kit's own control overlay would render
@@ -566,10 +563,7 @@ class _Controls extends StatelessWidget {
 /// moved, or corrupt clip file): names the problem instead of the previous
 /// behavior — an indefinite black frame with a dead seek bar and no message.
 class _PlaybackErrorPanel extends StatelessWidget {
-  final String message;
-  final Clip clip;
-
-  const _PlaybackErrorPanel({required this.message, required this.clip});
+  const _PlaybackErrorPanel();
 
   @override
   Widget build(BuildContext context) {
@@ -586,11 +580,6 @@ class _PlaybackErrorPanel extends StatelessWidget {
           'The file may have been moved, deleted, or damaged.',
           style: textTheme.bodyMuted,
         ),
-        const SizedBox(height: 4),
-        // The raw mpv line, for a bug report — muted so it reads as detail,
-        // not the headline.
-        SelectableText(message,
-            style: textTheme.bodyMuted, textAlign: TextAlign.center),
       ],
     );
   }

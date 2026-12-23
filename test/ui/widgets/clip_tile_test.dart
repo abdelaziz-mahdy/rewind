@@ -83,7 +83,7 @@ void main() {
 
     expect(find.text('Open in default player'), findsOneWidget);
     expect(
-      find.text(Platform.isMacOS ? 'Reveal in Finder' : 'Reveal in Explorer'),
+      find.text(Platform.isMacOS ? 'Reveal in Finder' : 'Show in folder'),
       findsOneWidget,
     );
     expect(find.text('Keep'), findsOneWidget);

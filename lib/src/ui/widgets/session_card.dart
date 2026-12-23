@@ -332,7 +332,7 @@ class _KdLine extends StatelessWidget {
         if (stats.creepScore > 0)
           Text('${stats.creepScore}+ CS',
               style: theme.textTheme.numeral
-                  .copyWith(fontSize: 11, color: tokens.textDim)),
+                  .copyWith(fontSize: 12, color: tokens.textDim)),
       ],
     );
   }
@@ -401,7 +401,7 @@ class _CountPill extends StatelessWidget {
           const SizedBox(width: 4),
           Text('$count',
               style: theme.textTheme.numeral
-                  .copyWith(fontSize: 10.5, color: Colors.white)),
+                  .copyWith(fontSize: 12, color: Colors.white)),
         ],
       ),
     );

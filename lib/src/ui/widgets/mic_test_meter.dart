@@ -338,7 +338,8 @@ class _LevelBar extends StatelessWidget {
                         ),
                       ),
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 80),
+                      duration:
+                          motion(context, const Duration(milliseconds: 80)),
                       width: w * _fraction(db),
                       decoration: BoxDecoration(
                         color: color,

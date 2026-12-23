@@ -305,6 +305,8 @@ class _GameHubScreenState extends State<GameHubScreen> {
                     _EmptyGameClips(
                         displayName: entry.displayName,
                         hotkeyLabel: widget.hotkeyLabel,
+                        clipsItself: eventGroupsFor(entry).isNotEmpty &&
+                            _configSnapshot().autoClip,
                         onEditCaptureSettings: widget.onEditCaptureSettings)
                   else
                     // Keyed 'clipsList' so the pre-existing list-scoped test
@@ -451,7 +453,9 @@ class _GameHubScreenState extends State<GameHubScreen> {
     final cells = <_ScoreCell>[
       _ScoreCell(
         value: '${sessions.length}',
-        label: recorded.isEmpty ? 'SESSIONS' : 'MATCHES',
+        label: entry.detection.contains(DetectionMethod.liveClientApi)
+            ? 'MATCHES'
+            : 'SESSIONS',
       ),
     ];
 
@@ -544,7 +548,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
     if (entry.detection.contains(DetectionMethod.processWatch)) {
       return entry.active
           ? 'Running now'
-          : 'Watching for ${entry.processMatch}';
+          : 'Waiting for ${entry.displayName} to start.';
     }
     return 'Clips saved with ${widget.hotkeyLabel} while no game is detected.';
   }
@@ -631,7 +635,9 @@ class _GameHubScreenState extends State<GameHubScreen> {
                         color: cfg.autoClip ? tokens.armed : tokens.textMuted,
                       ),
                     if (showAutoClip && cfg.autoClip)
-                      _SummaryChip(label: '$enabledEventCount events'),
+                      _SummaryChip(
+                          label: '$enabledEventCount '
+                              '${enabledEventCount == 1 ? 'event' : 'events'}'),
                   ],
                 ),
               ),
@@ -833,6 +839,10 @@ class _StatusPill extends StatelessWidget {
     if (entry.detection.contains(DetectionMethod.liveClientApi)) {
       return entry.vendorActive ? 'IN MATCH · CLIPS ITSELF' : 'CLIPS ITSELF';
     }
+    // Warframe: found by its process, but its log is a real event feed.
+    if (eventGroupsFor(entry).isNotEmpty) {
+      return entry.active ? 'RUNNING · CLIPS ITSELF' : 'CLIPS ITSELF';
+    }
     if (entry.detection.contains(DetectionMethod.processWatch)) {
       return entry.active
           ? 'RUNNING · KNOWS WHEN YOU PLAY'
@@ -926,11 +936,16 @@ class _Card extends StatelessWidget {
 class _EmptyGameClips extends StatelessWidget {
   final String displayName;
   final String hotkeyLabel;
+
+  /// Auto-clip is on for a game that reports events: the user needn't press
+  /// anything.
+  final bool clipsItself;
   final VoidCallback onEditCaptureSettings;
 
   const _EmptyGameClips({
     required this.displayName,
     required this.hotkeyLabel,
+    required this.clipsItself,
     required this.onEditCaptureSettings,
   });
 
@@ -944,7 +959,11 @@ class _EmptyGameClips extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              'No $displayName clips yet — press $hotkeyLabel during a game.',
+              clipsItself
+                  ? 'No $displayName clips yet. Rewind saves them while you '
+                      'play, or press $hotkeyLabel.'
+                  : 'No $displayName clips yet — press $hotkeyLabel during a '
+                      'game.',
               textAlign: TextAlign.center,
               style: theme.textTheme.body.copyWith(color: muted),
             ),

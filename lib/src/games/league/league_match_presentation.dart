@@ -20,7 +20,7 @@ bool _hasStatLine(MatchStats stats) =>
     stats.creepScore > 0 ||
     stats.wardScore > 0;
 
-/// "12 K · 3 D · 7 A · 120 CS · 14.5 WS" — only the pieces that are actually
+/// "12 K · 3 D · 7 A · 120+ CS · 14.5 WS" — only the pieces that are actually
 /// non-zero. See [_hasStatLine].
 String _statLine(MatchStats stats) {
   final parts = <String>[];
@@ -29,7 +29,7 @@ String _statLine(MatchStats stats) {
     parts.add('${stats.deaths} D');
     parts.add('${stats.assists} A');
   }
-  if (stats.creepScore > 0) parts.add('${stats.creepScore} CS');
+  if (stats.creepScore > 0) parts.add('${stats.creepScore}+ CS');
   if (stats.wardScore > 0) {
     parts.add('${stats.wardScore.toStringAsFixed(1)} WS');
   }

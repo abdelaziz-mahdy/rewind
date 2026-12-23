@@ -23,7 +23,7 @@ String eventBadge(GameEventKind kind) => kind.name
 /// week.
 ///
 /// The days bucket is not optional padding: without it this jumped straight
-/// from "23 h ago" to a bare `2026-07-29`, so one row of cards could carry two
+/// from "23 h ago" to a bare "Jul 29", so one row of cards could carry two
 /// different time systems ("16 H AGO" beside a date) and a three-day-old match
 /// made the reader convert a date to work out how old it was. A date only
 /// starts being the more useful answer once "N days ago" gets big enough to
@@ -36,8 +36,12 @@ String relativeAge(DateTime time, {DateTime? now}) {
   if (diff.inDays < 7) {
     return '${diff.inDays} ${diff.inDays == 1 ? 'day' : 'days'} ago';
   }
-  return '${time.year}-${time.month.toString().padLeft(2, '0')}-'
-      '${time.day.toString().padLeft(2, '0')}';
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final day = '${months[time.month - 1]} ${time.day}';
+  return time.year == (now ?? DateTime.now()).year ? day : '$day, ${time.year}';
 }
 
 /// "N.N MB" under 10 MB (one decimal), "N MB" at or above, "N.N GB" past a
@@ -309,7 +313,7 @@ class _ClipTileState extends State<ClipTile> {
           onFocusChange: (focused) => setState(() => _focused = focused),
           borderRadius: BorderRadius.circular(tokens.radiusCard),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: motion(context, const Duration(milliseconds: 120)),
             decoration: BoxDecoration(
               color: _hovering ? tokens.surfaceRaised : tokens.surface,
               borderRadius: BorderRadius.circular(tokens.radiusCard),
@@ -358,7 +362,8 @@ class _ClipTileState extends State<ClipTile> {
                           right: 4,
                           top: 4,
                           child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 120),
+                            duration: motion(
+                                context, const Duration(milliseconds: 120)),
                             // Dimmed at rest, not invisible: a fully hidden
                             // menu has zero affordance for anyone not
                             // already hovering the card.
@@ -532,6 +537,7 @@ class _OverflowMenu extends StatelessWidget {
       ),
       child: PopupMenuButton<_ClipAction>(
         padding: EdgeInsets.zero,
+        tooltip: 'Clip actions',
         icon: const Icon(Icons.more_vert, size: 18, color: Colors.white),
         onSelected: onSelected,
         itemBuilder: (context) => [
@@ -540,8 +546,8 @@ class _OverflowMenu extends StatelessWidget {
               child: Text('Open in default player')),
           PopupMenuItem(
             value: _ClipAction.reveal,
-            child: Text(
-                Platform.isMacOS ? 'Reveal in Finder' : 'Reveal in Explorer'),
+            child:
+                Text(Platform.isMacOS ? 'Reveal in Finder' : 'Show in folder'),
           ),
           PopupMenuItem(
             value: _ClipAction.protect,

@@ -84,13 +84,15 @@ void main() {
     expect(row('league_of_legends'), findsOneWidget);
     expect(row('app:league_of_legends'), findsNothing);
     expect(find.text('League of Legends'), findsOneWidget);
-    expect(inRow('league_of_legends', find.textContaining('Live Client API')),
+    expect(inRow('league_of_legends', find.text('Saves clips by itself')),
         findsOneWidget);
 
     // A sampling of the plain process-detection catalog rows.
     expect(row('app:cs2'), findsOneWidget);
-    expect(
-        inRow('app:cs2', find.textContaining('Process: cs2')), findsOneWidget);
+    expect(inRow('app:warframe', find.text('Saves clips by itself')),
+        findsOneWidget);
+    // Only noticed when it starts: no claim that it clips itself.
+    expect(inRow('app:cs2', find.text('Saves clips by itself')), findsNothing);
     expect(row('app:dota2'), findsOneWidget);
     expect(row('app:valorant'), findsOneWidget);
   });
@@ -194,10 +196,6 @@ void main() {
 
     expect(row('app:marvel_rivals'), findsOneWidget);
     expect(find.text('Marvel Rivals'), findsOneWidget);
-    expect(
-        inRow('app:marvel_rivals',
-            find.textContaining('Process: Marvel-Win64-Shipping')),
-        findsOneWidget);
     // No iconPath is ever wired into this screen's GameTileAvatar for ANY
     // row (see game_tile_avatar.dart) — the monogram guarantee that matters
     // is tested against buildGameDirectory directly in

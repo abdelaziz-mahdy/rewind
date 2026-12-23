@@ -43,8 +43,9 @@ void main() {
 
     test('a plain date once counting days stops helping', () {
       expect(relativeAge(now.subtract(const Duration(days: 7)), now: now),
-          '2026-07-25');
-      expect(relativeAge(DateTime(2026, 1, 2), now: now), '2026-01-02');
+          'Jul 25');
+      expect(relativeAge(DateTime(2026, 1, 2), now: now), 'Jan 2');
+      expect(relativeAge(DateTime(2025, 12, 31), now: now), 'Dec 31, 2025');
     });
   });
 }

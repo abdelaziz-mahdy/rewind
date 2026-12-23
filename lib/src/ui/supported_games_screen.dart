@@ -21,35 +21,22 @@ import 'widgets/game_tile_avatar.dart';
 class _CatalogRow {
   final String gameId;
   final String displayName;
-  final String detectionLabel;
-  final String? secondaryLabel;
+
+  /// Rewind gets game events here, so clips save themselves. The others are
+  /// only noticed when they start; the exact process name is under Advanced
+  /// on the game's settings page.
+  final bool clipsItself;
   final Set<String> matchIds;
 
   const _CatalogRow({
     required this.gameId,
     required this.displayName,
-    required this.detectionLabel,
-    this.secondaryLabel,
+    required this.clipsItself,
     required this.matchIds,
   });
 }
 
 enum _RowState { running, inLibrary, addable }
-
-/// The processMatch of the first non-primary id in [d]'s merged set that has
-/// a [popularGamesCatalog] entry — e.g. League's "Also via process:
-/// LeagueClientUx" secondary label. Null when there is none (no merged
-/// descriptor lacks one today, but a future one might).
-String? _secondaryLabelFor(GameDescriptor d) {
-  for (final id in d.mergedGameIds) {
-    if (id == d.primaryGameId) continue;
-    final catalogMatch = popularGamesCatalog.where((g) => g.gameId == id);
-    if (catalogMatch.isNotEmpty) {
-      return 'Also via process: ${catalogMatch.first.processMatch}';
-    }
-  }
-  return null;
-}
 
 List<_CatalogRow> _buildCatalogRows() {
   // A descriptor with more than one merged gameId (League: the vendor
@@ -69,8 +56,7 @@ List<_CatalogRow> _buildCatalogRows() {
       _CatalogRow(
         gameId: d.primaryGameId,
         displayName: d.displayName,
-        detectionLabel: d.hasLiveFeed ? 'Live Client API' : 'Process detection',
-        secondaryLabel: _secondaryLabelFor(d),
+        clipsItself: d.eventGroups().isNotEmpty,
         matchIds: d.mergedGameIds,
       ),
     for (final g in popularGamesCatalog)
@@ -78,7 +64,7 @@ List<_CatalogRow> _buildCatalogRows() {
         _CatalogRow(
           gameId: g.gameId,
           displayName: g.displayName,
-          detectionLabel: 'Process: ${g.processMatch}',
+          clipsItself: descriptorFor(g.gameId).eventGroups().isNotEmpty,
           matchIds: {g.gameId},
         ),
   ];
@@ -268,7 +254,7 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
           children: [
-            Text('Supported Games', style: theme.textTheme.display),
+            Text('Add game', style: theme.textTheme.display),
             if (widget.listApps != null) ...[
               const SizedBox(height: 20),
               Text('Running now', style: theme.textTheme.title),
@@ -308,10 +294,10 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
               const SizedBox(height: 8),
             ],
             const SizedBox(height: 20),
-            Text('Auto-detected games', style: theme.textTheme.title),
+            Text('Supported games', style: theme.textTheme.title),
             const SizedBox(height: 4),
             Text(
-              'Games Rewind can auto-detect out of the box.',
+              'Rewind starts recording by itself when one of these runs.',
               style: theme.textTheme.bodyMuted,
             ),
             const SizedBox(height: 16),
@@ -337,7 +323,7 @@ class _SupportedGamesScreenState extends State<SupportedGamesScreen> {
   }
 }
 
-/// One 56 px catalog row (§3.5): name + detection method on the left, the
+/// One 56 px catalog row (§3.5): name + what you get on the left, the
 /// derived state on the right. Tappable to open the hub once the game is
 /// running or in the library; addable rows only respond to their Add button.
 class _CatalogRowTile extends StatelessWidget {
@@ -358,10 +344,6 @@ class _CatalogRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = context.rewindTokens;
-    final detail = row.secondaryLabel == null
-        ? row.detectionLabel
-        : '${row.detectionLabel} · ${row.secondaryLabel}';
-
     final content = Container(
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -382,13 +364,15 @@ class _CatalogRowTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(row.displayName, style: theme.textTheme.title),
-                const SizedBox(height: 2),
-                Text(
-                  detail,
-                  style: theme.textTheme.bodyMuted,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
+                if (row.clipsItself) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Saves clips by itself',
+                    style: theme.textTheme.bodyMuted,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ],
               ],
             ),
           ),
