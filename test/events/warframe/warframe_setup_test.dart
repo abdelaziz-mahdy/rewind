@@ -78,6 +78,21 @@ void main() {
           contains('app:minecraft_dungeons'));
     });
 
+    test('a game REMOVED before the catalog knew it stays removed', () {
+      // Removing a game drops its config and leaves only the ignored id, so
+      // there is no processMatch left to compare.
+      final settings = AppSettings()
+        ..ignoredGameIds.addAll({'app:warframe_x64', 'app:terminal'});
+      final moved = migrateLearnedAppsToCatalog(settings);
+      expect(moved, {'app:warframe_x64': 'app:warframe'},
+          reason: 'its kept clips must move to the catalog id too');
+      expect(settings.ignoredGameIds, {'app:warframe', 'app:terminal'});
+      expect(buildSources(settings).where((s) => s.gameId == 'app:warframe'),
+          isEmpty);
+      expect(migrateLearnedAppsToCatalog(settings), isEmpty,
+          reason: 'idempotent');
+    });
+
     test('picking the Wine window today resolves to the catalog id', () {
       const app = AppInfo(name: 'Warframe.x64', bundleId: '', pid: 1);
       expect(gameIdForApp(app), 'app:warframe');

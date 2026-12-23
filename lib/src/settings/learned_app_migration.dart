@@ -1,4 +1,5 @@
 import '../events/game_catalog.dart';
+import '../ui/capture_app_match.dart' show slugify;
 import 'app_settings.dart';
 import 'game_config.dart';
 
@@ -29,6 +30,8 @@ import 'game_config.dart';
 /// - A catalog config already exists: it wins; only a missing icon is
 ///   filled from the old one.
 /// - A removed (ignored) learned id makes the catalog id removed too.
+///   Removing a game deletes its config, so that id is usually all that is
+///   left; it is matched by the slug `gameIdForApp` minted it from.
 Map<String, String> migrateLearnedAppsToCatalog(
   AppSettings settings, {
   List<CatalogGame> catalog = popularGamesCatalog,
@@ -74,7 +77,25 @@ Map<String, String> migrateLearnedAppsToCatalog(
       settings.ignoredGameIds.add(target.gameId);
     }
   }
+  for (final id in settings.ignoredGameIds.toList()) {
+    if (!id.startsWith('app:') || catalogIds.contains(id)) continue;
+    final target = catalog
+        .where((g) => _learnedIds(g.processMatch).contains(id))
+        .firstOrNull;
+    if (target == null) continue;
+    moved[id] = target.gameId;
+    settings.ignoredGameIds
+      ..remove(id)
+      ..add(target.gameId);
+  }
   return moved;
+}
+
+/// The ids "Add game" could have minted for a process named [processMatch],
+/// with and without its `.exe`.
+Set<String> _learnedIds(String processMatch) {
+  final stem = _stem(processMatch);
+  return {'app:${slugify(stem)}', 'app:${slugify('$stem.exe')}'};
 }
 
 CatalogGame? _catalogFor(String processMatch, List<CatalogGame> catalog) {
