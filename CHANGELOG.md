@@ -14,10 +14,40 @@ All notable changes to Rewind are documented here. Format based on
   session is saved as a readable history of missions, relic rewards and
   trades, with an optional compressed copy of the raw log (on by default,
   last 30 sessions). It all stays on your computer.
+- **Rewind tells you when a new version is out.** It asks GitHub once a day
+  and shows "Get Rewind <version>" in the sidebar, which opens the download
+  page. It sends nothing about you and never installs anything by itself.
+  Turn it off in Settings → About.
 
 ### Changed
+- **Clips show only your game on macOS.** Fullscreen games used to be
+  recorded as the whole screen, so a notification or your desktop after an
+  alt-tab ended up in the clip. Rewind now records the game's own window,
+  and falls back to the whole screen only if that window gives no picture.
+- **Lighter screen capture on macOS.** Rewind now asks macOS for frames at
+  the size it actually records (1080p by default) in 8-bit colour, instead
+  of full Retina resolution in 10-bit colour that was then scaled down —
+  about 3x less image data per frame on a 14" MacBook Pro, and a quarter
+  less render time per frame (3.2 ms to 2.5 ms, consistent across repeat
+  runs). Clips look the same: wide-gamut colour and Retina detail were
+  already discarded by 1080p SDR recording.
+- **Clearer screens.** No text is smaller than 12 px, "Add game" says what
+  you get for each game instead of process names, older clips show "Nov 29"
+  instead of "2026-11-29", a failed save says so in a small notice with a
+  button to the logs, and animations stop when the system asks for reduced
+  motion.
 - **Warframe added earlier through "Add game" joins the built-in entry.**
   Its settings and clips move over, so it shows as one game.
+
+### Fixed
+- **Windowed games no longer record black on macOS.** A game opened after
+  Rewind was invisible to the capture engine, which read the list of open
+  windows only once, at launch.
+- **Windowed games are no longer stretched.** A window with a different shape
+  than your screen now gets black bars.
+- **A game you removed stays removed** when a later version adds built-in
+  support for it.
+- **Primary buttons use Rewind's own font** instead of the system one.
 
 ## [0.2.7] - 2026-11-29
 

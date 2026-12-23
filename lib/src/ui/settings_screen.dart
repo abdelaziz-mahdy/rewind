@@ -11,6 +11,7 @@ import '../clip/clip.dart';
 import '../clip/clip_library.dart';
 import '../clip/clips_dir.dart';
 import '../events/warframe_log_watcher.dart' show warframeGameId;
+import '../update/update_checker.dart' show kLatestReleaseUrl;
 import '../events/game_catalog.dart'
     show derivedDisplayNameFor, isGameRenameable;
 import '../events/game_event.dart';
@@ -158,6 +159,10 @@ class SettingsScreen extends StatefulWidget {
   /// either way (see `_steamPage`'s doc).
   final ValueListenable<String?>? steamStatus;
 
+  /// The newer version to offer on About, null when there is none (see
+  /// `UpdateChecker.available`).
+  final ValueListenable<String?>? updateAvailable;
+
   /// The recorder chip (see `RecorderButton`), pinned at the top of this
   /// screen's own sidebar. Settings covers the whole window, so without it
   /// the one screen most likely to be opened MID-MATCH would be the one
@@ -190,6 +195,7 @@ class SettingsScreen extends StatefulWidget {
     this.initialGameId,
     this.initialTab,
     this.steamStatus,
+    this.updateAvailable,
     this.recorder,
     this.steamAccountLocator,
     super.key,
@@ -1929,6 +1935,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Open-source instant replay for macOS & Windows. GPLv3.',
         style: theme.textTheme.bodyMuted,
       ),
+      if (widget.updateAvailable case final update?)
+        ValueListenableBuilder<String?>(
+          valueListenable: update,
+          builder: (context, version, _) => version == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: FilledButton.icon(
+                    key: const ValueKey('getUpdateButton'),
+                    onPressed: () => openUrl(kLatestReleaseUrl),
+                    icon: const Icon(Icons.download_outlined, size: 18),
+                    label: Text('Get Rewind $version'),
+                  ),
+                ),
+        ),
       const SizedBox(height: 12),
       Wrap(
         spacing: 8,
@@ -1973,6 +1994,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             label: const Text('Licenses'),
           ),
         ],
+      ),
+      const SizedBox(height: 16),
+      _ToggleRow(
+        label: 'Check for updates',
+        hint: 'Asks GitHub for the newest version once a day. Sends nothing '
+            'about you, and never installs anything by itself.',
+        value: widget.settings.checkForUpdates,
+        switchKey: const ValueKey('checkForUpdatesSwitch'),
+        onChanged: (value) {
+          setState(() => widget.settings.checkForUpdates = value);
+          widget.onChanged(widget.settings);
+        },
       ),
       const SizedBox(height: 16),
       // Required, verbatim, by Riot's Developer API Policy ("You must post
@@ -2617,6 +2650,21 @@ class _GameSettingsPageState extends State<_GameSettingsPage> {
                     ],
                   ],
                 ),
+                // Relic rewards name every squad member by account id only, so
+                // without yours this toggle can never save a clip.
+                if (_enabledEvents.contains(GameEventKind.relicReward) &&
+                    entry.gameId == warframeGameId &&
+                    (widget.settings.warframeAccountId ?? '').isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Relic reward clips need your account id, below.',
+                    key: const ValueKey('relicNeedsAccountIdNote'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMuted
+                        .copyWith(color: context.rewindTokens.text),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 _postEventDelayRow(context),
               ],
@@ -2638,7 +2686,13 @@ class _GameSettingsPageState extends State<_GameSettingsPage> {
         if (entry.gameId == warframeGameId) ...[
           _sectionDivider(context),
           _WarframeLogSettings(
-              settings: widget.settings, onChanged: widget.onChanged),
+            settings: widget.settings,
+            onChanged: (s) {
+              // The relic note above depends on the account id.
+              setState(() {});
+              return widget.onChanged(s);
+            },
+          ),
         ],
         _sectionDivider(context),
         _FieldRow(
@@ -2796,7 +2850,7 @@ class _GameSettingsPageState extends State<_GameSettingsPage> {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'A follow-up kill during this window extends the same clip.',
+            'Another event during this window extends the same clip.',
             style: Theme.of(context).textTheme.bodyMuted,
           ),
         ),
@@ -3833,9 +3887,8 @@ class _PresetCard extends StatelessWidget {
                       const SizedBox(height: 7),
                       Text(
                         line,
-                        style: theme.textTheme.label.copyWith(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w500,
+                        style: theme.textTheme.numeral.copyWith(
+                          fontSize: 12,
                           color:
                               selected ? tokens.interactive : tokens.textMuted,
                         ),
@@ -3867,8 +3920,7 @@ class _RecommendedBadge extends StatelessWidget {
       ),
       child: Text(
         'RECOMMENDED',
-        style: theme.textTheme.micro.copyWith(
-            color: tokens.interactive, fontSize: 8.5, letterSpacing: 1),
+        style: theme.textTheme.micro.copyWith(color: tokens.interactive),
       ),
     );
   }
@@ -3920,7 +3972,8 @@ class _AdvancedDisclosure extends StatelessWidget {
                 children: [
                   AnimatedRotation(
                     turns: open ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 200),
+                    duration:
+                        motion(context, const Duration(milliseconds: 200)),
                     child: Icon(Icons.chevron_right,
                         size: 16, color: tokens.textMuted),
                   ),
@@ -3934,7 +3987,7 @@ class _AdvancedDisclosure extends StatelessWidget {
           ),
         ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 200),
+          duration: motion(context, const Duration(milliseconds: 200)),
           alignment: Alignment.topLeft,
           child: open
               ? Padding(padding: const EdgeInsets.only(top: 4), child: child)

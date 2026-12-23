@@ -211,6 +211,10 @@ class AppSettings {
   /// never sound regardless of this setting. Default ON.
   bool playFeedbackSounds;
 
+  /// Whether `UpdateChecker` may ask GitHub, once a day, whether a newer
+  /// Rewind exists. It only shows a button; nothing is installed.
+  bool checkForUpdates;
+
   /// The player's own Warframe account id (24 hex characters), entered by
   /// the user on Warframe's game page. EE.log names every squad member's
   /// relic pick by account id and never prints the player's own at login,
@@ -263,6 +267,7 @@ class AppSettings {
     this.steamWebApiKey = '',
     this.clipSteamAchievements = true,
     this.playFeedbackSounds = true,
+    this.checkForUpdates = true,
     this.warframeAccountId,
     this.keepWarframeRawLogs = true,
     this.warframeRawLogKeepSessions = 30,
@@ -331,6 +336,7 @@ class AppSettings {
         'steamWebApiKey': steamWebApiKey,
         'clipSteamAchievements': clipSteamAchievements,
         'playFeedbackSounds': playFeedbackSounds,
+        'checkForUpdates': checkForUpdates,
         'warframeAccountId': warframeAccountId,
         'keepWarframeRawLogs': keepWarframeRawLogs,
         'warframeRawLogKeepSessions': warframeRawLogKeepSessions,
@@ -392,6 +398,7 @@ class AppSettings {
         // Absent key (a settings file predating this feature) falls back to
         // ON — the same default as a fresh install.
         playFeedbackSounds: j['playFeedbackSounds'] as bool? ?? true,
+        checkForUpdates: j['checkForUpdates'] as bool? ?? true,
         warframeAccountId: j['warframeAccountId'] as String?,
         keepWarframeRawLogs: j['keepWarframeRawLogs'] as bool? ?? true,
         warframeRawLogKeepSessions:

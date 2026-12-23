@@ -93,6 +93,13 @@ void main() {
         initialGameId: 'app:warframe',
       )));
       await t.pump(const Duration(milliseconds: 300));
+      // Relic rewards can't be attributed without the id: say so.
+      final note = find.byKey(const ValueKey('relicNeedsAccountIdNote'));
+      expect(note, findsNothing);
+      await t.tap(find.text('RELIC REWARD'));
+      await t.pump();
+      expect(note, findsOneWidget);
+
       final field = find.byKey(const ValueKey('warframeAccountIdField'));
       expect(field, findsOneWidget);
       expect(find.byKey(const ValueKey('keepWarframeRawLogsSwitch')),
@@ -108,6 +115,7 @@ void main() {
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pump();
       expect(settings.warframeAccountId, '0123456789abcdef01234567');
+      expect(note, findsNothing);
       expect(saves, greaterThan(0));
 
       await t.tap(find.byKey(const ValueKey('keepWarframeRawLogsSwitch')));
@@ -591,7 +599,7 @@ void main() {
       expect(dropdown.initialValue, 5);
       expect(
           find.textContaining(
-              'A follow-up kill during this window extends the same clip.'),
+              'Another event during this window extends the same clip.'),
           findsOneWidget);
     });
 

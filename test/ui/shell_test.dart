@@ -59,6 +59,7 @@ void main() {
     void Function(String bundleId)? onSetCaptureApp,
     List<AppInfo> Function()? listApps,
     SteamIconResolver? steamResolver,
+    ValueNotifier<String?>? updateAvailable,
   }) =>
       Shell(
         coordinator: coordinator,
@@ -76,6 +77,7 @@ void main() {
         onSetCaptureApp: onSetCaptureApp,
         listApps: listApps,
         steamResolver: steamResolver,
+        updateAvailable: updateAvailable,
       );
 
   // A minimal on-disk Steam layout for one game; returns its steamapps dir.
@@ -226,8 +228,7 @@ void main() {
     coordinator.lastSaveError.value = 'disk full';
     await t.pump(); // schedule the SnackBar
     await t.pump(); // let it animate in
-    expect(
-        find.textContaining("Couldn't save clip: disk full"), findsOneWidget);
+    expect(find.text("Couldn't save that clip."), findsOneWidget);
   });
 
   testWidgets('a paused-buffer notice reads as an explanation, not a failure',
@@ -241,7 +242,7 @@ void main() {
     expect(find.byKey(const ValueKey('saveNoticeToast')), findsOneWidget);
     expect(find.textContaining('Nothing to clip yet'), findsOneWidget);
     // The red "Couldn't save clip: ..." wording belongs to real failures.
-    expect(find.textContaining("Couldn't save clip"), findsNothing);
+    expect(find.text("Couldn't save that clip."), findsNothing);
   });
 
   testWidgets('the notice offers turning "only record while playing" off',
@@ -269,8 +270,7 @@ void main() {
     coordinator.lastSaveError.value = 'disk full';
     await t.pump();
     await t.pump();
-    expect(
-        find.textContaining("Couldn't save clip: disk full"), findsOneWidget);
+    expect(find.text("Couldn't save that clip."), findsOneWidget);
 
     // Let the first SnackBar fully dismiss, then repeat the exact failure the
     // way ClipCoordinator._reportSaveError does — null, then the same
@@ -281,8 +281,7 @@ void main() {
     coordinator.lastSaveError.value = 'disk full';
     await t.pump();
     await t.pump();
-    expect(
-        find.textContaining("Couldn't save clip: disk full"), findsOneWidget);
+    expect(find.text("Couldn't save that clip."), findsOneWidget);
   });
 
   testWidgets(
@@ -297,8 +296,7 @@ void main() {
     coordinator.lastSaveError.value = 'disk full';
     await t.pump();
     await t.pump();
-    expect(
-        find.textContaining("Couldn't save clip: disk full"), findsOneWidget);
+    expect(find.text("Couldn't save that clip."), findsOneWidget);
   });
 
   testWidgets('the Logs rail item opens the custom Logs screen', (t) async {
@@ -483,13 +481,35 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('a newer version adds a rail row; none adds nothing',
+        (t) async {
+      // Wide enough for the full rail: the compact one shows icons only.
+      t.view.physicalSize = const Size(1400, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final update = ValueNotifier<String?>(null);
+      await t.pumpWidget(_app(shell(updateAvailable: update)));
+      expect(navItem('update'), findsNothing);
+
+      update.value = '9.9.9';
+      await t.pump();
+      expect(find.text('Get Rewind 9.9.9'), findsOneWidget);
+
+      await t.tap(navItem('settings'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.byKey(const ValueKey('settingsTab:About')));
+      await t.pump();
+      expect(find.byKey(const ValueKey('getUpdateButton')), findsOneWidget);
+    });
+
     testWidgets('the Supported Games screen renders for + Add game', (t) async {
       await t.pumpWidget(_app(shell()));
       await t.tap(navItem('addGame'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
 
-      expect(find.textContaining('Supported Games'), findsOneWidget);
+      expect(find.text('Supported games'), findsOneWidget);
     });
   });
 
