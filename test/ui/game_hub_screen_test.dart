@@ -102,6 +102,14 @@ void main() {
       find.descendant(of: summaryCard(), matching: f);
 
   group('session grouping', () {
+    testWidgets('only the Warframe page offers Mission history', (t) async {
+      final button = find.byKey(const ValueKey('missionHistoryButton'));
+      await _pump(t, _app(hub(gameId: 'valorant')));
+      expect(button, findsNothing);
+      await _pump(t, _app(hub(gameId: 'app:warframe')));
+      expect(button, findsOneWidget);
+    });
+
     testWidgets(
         'clips with distinct sessionAt stamps render under separate MATCH '
         'headers for a Live-Client-API game', (t) async {

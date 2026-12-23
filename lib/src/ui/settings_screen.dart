@@ -10,6 +10,7 @@ import '../app_version.dart';
 import '../clip/clip.dart';
 import '../clip/clip_library.dart';
 import '../clip/clips_dir.dart';
+import '../events/warframe/warframe_history_reader.dart';
 import '../events/warframe_log_watcher.dart' show warframeGameId;
 import '../update/update_checker.dart' show kLatestReleaseUrl;
 import '../events/game_catalog.dart'
@@ -176,6 +177,10 @@ class SettingsScreen extends StatefulWidget {
   /// is hermetic (no real filesystem paths touched).
   final Future<List<SteamAccountEntry>> Function()? steamAccountLocator;
 
+  /// Past Warframe sessions, for suggesting the player's account id. Null
+  /// (the app) reads them from [library]'s folder; tests pass their own.
+  final Future<List<WarframeSessionRecord>> Function()? loadWarframeHistory;
+
   const SettingsScreen({
     required this.settings,
     required this.onChanged,
@@ -198,6 +203,7 @@ class SettingsScreen extends StatefulWidget {
     this.updateAvailable,
     this.recorder,
     this.steamAccountLocator,
+    this.loadWarframeHistory,
     super.key,
   });
 
@@ -946,6 +952,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         settings: widget.settings,
         onChanged: widget.onChanged,
         onRenamed: _handleGameRenamed,
+        loadWarframeHistory: widget.loadWarframeHistory ??
+            switch (widget.library) {
+              final library? => () => readWarframeHistory(library.clipsDir),
+              null => null,
+            },
         onRemove: widget.onRemoveGame == null
             ? null
             : (id, {required deleteClips}) {
@@ -2327,12 +2338,16 @@ class _GameSettingsPage extends StatefulWidget {
   /// caller with no way to actually forget a game must not offer to.
   final void Function(String gameId, {required bool deleteClips})? onRemove;
 
+  /// See [SettingsScreen.loadWarframeHistory].
+  final Future<List<WarframeSessionRecord>> Function()? loadWarframeHistory;
+
   const _GameSettingsPage({
     required this.entry,
     required this.settings,
     required this.onChanged,
     this.onRenamed,
     this.onRemove,
+    this.loadWarframeHistory,
     super.key,
   });
 
@@ -2687,6 +2702,7 @@ class _GameSettingsPageState extends State<_GameSettingsPage> {
           _sectionDivider(context),
           _WarframeLogSettings(
             settings: widget.settings,
+            loadHistory: widget.loadWarframeHistory,
             onChanged: (s) {
               // The relic note above depends on the account id.
               setState(() {});
@@ -3392,7 +3408,10 @@ class _WarframeLogSettings extends StatefulWidget {
   final AppSettings settings;
   final Future<void> Function(AppSettings) onChanged;
 
-  const _WarframeLogSettings({required this.settings, required this.onChanged});
+  final Future<List<WarframeSessionRecord>> Function()? loadHistory;
+
+  const _WarframeLogSettings(
+      {required this.settings, required this.onChanged, this.loadHistory});
 
   @override
   State<_WarframeLogSettings> createState() => _WarframeLogSettingsState();
@@ -3403,6 +3422,7 @@ class _WarframeLogSettingsState extends State<_WarframeLogSettings> {
       TextEditingController(text: widget.settings.warframeAccountId ?? '');
   final FocusNode _idFocus = FocusNode();
   String? _idError;
+  WarframeAccountGuess? _guess;
 
   static final _accountId = RegExp(r'^[0-9a-f]{24}$');
 
@@ -3412,6 +3432,18 @@ class _WarframeLogSettingsState extends State<_WarframeLogSettings> {
     _idFocus.addListener(() {
       if (!_idFocus.hasFocus) _commitId();
     });
+    if (widget.settings.warframeAccountId == null) _loadGuess();
+  }
+
+  Future<void> _loadGuess() async {
+    final sessions = await widget.loadHistory?.call();
+    if (!mounted || sessions == null) return;
+    setState(() => _guess = guessWarframeAccountId(sessions));
+  }
+
+  void _useGuess(String id) {
+    _idController.text = id;
+    _commitId();
   }
 
   @override
@@ -3458,6 +3490,20 @@ class _WarframeLogSettingsState extends State<_WarframeLogSettings> {
               onSubmitted: (_) => _idFocus.unfocus(),
             ),
           ),
+          if (_guess case final guess?
+              when widget.settings.warframeAccountId == null)
+            _TrailingRow(
+              label: 'Probably ${guess.id}',
+              hint: guess.missions == 1
+                  ? 'The only player in your one relic mission so far.'
+                  : 'The only player in all ${guess.missions} of your relic '
+                      'missions.',
+              trailing: OutlinedButton(
+                key: const ValueKey('useWarframeAccountGuess'),
+                onPressed: () => _useGuess(guess.id),
+                child: const Text('Use this id'),
+              ),
+            ),
           _ToggleRow(
             label: 'Keep raw Warframe logs',
             hint: 'The game deletes its log at every launch. A compressed '

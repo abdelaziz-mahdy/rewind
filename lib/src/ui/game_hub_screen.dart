@@ -11,6 +11,8 @@ import '../clip/thumbnail_cache.dart';
 import '../coordinator/clip_coordinator.dart';
 import '../events/game_catalog.dart';
 import '../events/game_event.dart';
+import '../events/warframe/warframe_history_reader.dart';
+import '../events/warframe_log_watcher.dart' show warframeGameId;
 import '../games/game_descriptor.dart';
 import '../games/league/ddragon.dart';
 import '../games/match_presentation.dart';
@@ -20,6 +22,7 @@ import 'clip_sessions.dart';
 import 'game_directory.dart';
 import 'match_clips_screen.dart';
 import 'theme.dart';
+import 'warframe_history_screen.dart';
 import 'widgets/clip_tile.dart';
 import 'widgets/event_matrix.dart';
 import 'widgets/game_tile_avatar.dart';
@@ -298,8 +301,20 @@ class _GameHubScreenState extends State<GameHubScreen> {
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-                    child: Text(isMatch ? 'Matches' : 'Sessions',
-                        style: Theme.of(context).textTheme.title),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(isMatch ? 'Matches' : 'Sessions',
+                              style: Theme.of(context).textTheme.title),
+                        ),
+                        if (widget.gameId == warframeGameId)
+                          TextButton(
+                            key: const ValueKey('missionHistoryButton'),
+                            onPressed: () => _openMissionHistory(context),
+                            child: const Text('Mission history'),
+                          ),
+                      ],
+                    ),
                   ),
                   if (sessions.isEmpty)
                     _EmptyGameClips(
@@ -350,6 +365,15 @@ class _GameHubScreenState extends State<GameHubScreen> {
         );
       },
     );
+  }
+
+  void _openMissionHistory(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: warframeHistoryRouteName),
+      builder: (_) => WarframeHistoryScreen(
+        load: () => readWarframeHistory(widget.library.clipsDir),
+      ),
+    ));
   }
 
   void _openMatch(BuildContext context, GameEntry entry, ClipSession session) {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rewind/src/events/warframe/warframe_history_reader.dart';
 import 'package:rewind/src/events/game_event.dart';
 import 'package:rewind/src/settings/app_settings.dart';
 import 'package:rewind/src/settings/game_config.dart';
@@ -123,6 +124,35 @@ void main() {
       expect(settings.keepWarframeRawLogs, isFalse);
       expect(find.byKey(const ValueKey('warframeRawLogKeepDropdown')),
           findsNothing);
+    });
+
+    testWidgets('offers the account id found in past relic missions',
+        (t) async {
+      const own = '0123456789abcdef01234567';
+      final settings = AppSettings();
+      await t.pumpWidget(_app(SettingsScreen(
+        settings: settings,
+        onChanged: (_) async {},
+        displays: const [],
+        gameEntries: const [warframe],
+        initialGameId: 'app:warframe',
+        loadWarframeHistory: () async => [
+          WarframeSessionRecord(startedAt: DateTime(2026), rewards: const [
+            WarframeRewardRecord(item: 'x', accountId: own, missionIndex: 0),
+          ]),
+        ],
+      )));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Probably $own'), findsOneWidget);
+      expect(settings.warframeAccountId, isNull,
+          reason: 'offered, never applied by itself');
+
+      final use = find.byKey(const ValueKey('useWarframeAccountGuess'));
+      await t.ensureVisible(use);
+      await t.tap(use);
+      await t.pump();
+      expect(settings.warframeAccountId, own);
+      expect(use, findsNothing);
     });
 
     testWidgets('absent for other games', (t) async {
