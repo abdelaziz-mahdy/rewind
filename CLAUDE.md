@@ -114,6 +114,9 @@ rewind/
   the game window blinks off-screen and only the cover is visible, so the
   coordinator follows a window change only after two ticks agree. A fake
   game does not reproduce any of this: test window choice in a real match.
+  "Oldest wins" is wrong for a game that moves to a new window and leaves
+  the old one up, black; that costs about 30 s of black, then the display
+  fallback takes over.
 - **A paused Rewind composites at 10 fps, not 60** (`rw_set_render_fps`;
   2.7% to 1.3% of a core, measured 2026-12-22). libobs refuses the change
   while any output or encoder is live, and `obs_reset_video` replaces the

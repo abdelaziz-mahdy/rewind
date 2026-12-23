@@ -2178,18 +2178,26 @@ void main() {
       expect(h.engine.captureDisplayCalls, ['display-1']);
     });
 
-    test('a window that has shown a picture may go black without a fallback',
-        () async {
-      final h = buildHarness(interval: const Duration(milliseconds: 8));
-      h.engine.apps = const [clientApp, fullscreenGameApp];
-      h.engine.perfStatsJsonValue = '{"capture_width":1660,"capture_luma":40}';
-      h.source.running = true;
-      await h.registry.tickNow();
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      h.engine.perfStatsJsonValue = '{"capture_width":1660,"capture_luma":0}';
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+    test('short black spells are fine; a lasting one falls back', () async {
+      final h = buildHarness(interval: const Duration(milliseconds: 40));
+      Future<void> show(int luma, int ms) {
+        h.engine.perfStatsJsonValue =
+            '{"capture_width":1660,"capture_luma":$luma}';
+        return Future<void>.delayed(Duration(milliseconds: ms));
+      }
 
+      h.engine.apps = const [clientApp, fullscreenGameApp];
+      h.source.running = true;
+      final black = show(0, 200);
+      await h.registry.tickNow();
+      await black;
+      await show(40, 120);
+      await show(0, 200);
       expect(h.engine.captureDisplayCalls, isEmpty);
+
+      // The game moved to another window and left this one up, black.
+      await show(0, 1200);
+      expect(h.engine.captureDisplayCalls, ['display-1']);
     });
 
     test('another window seen for a single tick is not followed', () async {

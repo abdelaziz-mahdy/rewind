@@ -155,18 +155,19 @@ class ClipCoordinator {
   /// (the user's explicit choice) falls out of the same check.
   String? _autoSwitchedTarget;
 
-  /// Whether the bound fullscreen window has shown a picture yet, how many
-  /// aim ticks in a row it has not, and the windows given up on because of
-  /// it: those are captured as their display (see [_tryAutoSwitch]). Window
-  /// ids are never reused within a login session, so the set needs no expiry.
-  bool _pictureSeen = false;
+  /// How many aim ticks in a row the bound fullscreen window has shown
+  /// nothing or only black, and the windows given up on because of it: those
+  /// are captured as their display (see [_tryAutoSwitch]). Window ids are
+  /// never reused within a login session, so the set needs no expiry.
   int _emptyChecks = 0;
   int _blackChecks = 0;
   final Set<int> _deadWindows = {};
   static const _emptyChecksBeforeFallback = 3;
 
   /// Far more patient than [_emptyChecksBeforeFallback]: a game may well
-  /// start on a black screen, while a window that sends nothing is dead.
+  /// show a black screen while it loads, while a window that sends nothing is
+  /// dead. Counted all game long, not just until the first picture: a game
+  /// can move to a new window and leave the old one up, black.
   static const _blackChecksBeforeFallback = 15;
 
   /// A different window of the game being captured, seen on one tick and not
@@ -590,16 +591,13 @@ class ClipCoordinator {
     if (coversDisplay &&
         match.onScreen &&
         _autoSwitchedGameId == a.gameId &&
-        _autoSwitchedTarget == 'w:${match.windowId}' &&
-        !_pictureSeen) {
+        _autoSwitchedTarget == 'w:${match.windowId}') {
       switch (_pictureOf(capture)) {
         case _Picture.none:
           _emptyChecks++;
         case _Picture.black:
           _blackChecks++;
-        case _Picture.visible:
-          _pictureSeen = true;
-        case _Picture.unknown:
+        case _Picture.visible || _Picture.unknown:
           _emptyChecks = 0;
           _blackChecks = 0;
       }
@@ -655,7 +653,6 @@ class ClipCoordinator {
     }
     _unconfirmedTarget = null;
     _autoSwitchedTarget = target;
-    _pictureSeen = false;
     _emptyChecks = 0;
     _blackChecks = 0;
 
