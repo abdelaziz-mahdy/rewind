@@ -102,9 +102,23 @@ rewind/
   Any capture test must start the game AFTER Rewind, or it cannot see this.
 - **A game is captured as its WINDOW, fullscreen or not** (clips then hold no
   notifications and no desktop on alt-tab). Display capture is only the
-  fallback for a fullscreen window that delivers no frames — detected by
-  `capture_width == 0` in `rewind_perf_stats_json`. Windows are fitted with
-  black bars (`OBS_BOUNDS_SCALE_INNER`), never stretched.
+  fallback for a fullscreen window that delivers no frames or stays black —
+  detected by `capture_width == 0` / `capture_luma == 0` in
+  `rewind_perf_stats_json`. Windows are fitted with black bars
+  (`OBS_BOUNDS_SCALE_INNER`), never stretched.
+- **League in exclusive fullscreen shows TWO identical on-screen windows:
+  the game (the OLDEST id, stable all match) and a black cover** macOS
+  recreates on every switch back to the game. Picking the newest — the rule
+  until 2026-12-22, learned while every window recorded black for the
+  window-list reason above — recorded the cover. While the player switches,
+  the game window blinks off-screen and only the cover is visible, so the
+  coordinator follows a window change only after two ticks agree. A fake
+  game does not reproduce any of this: test window choice in a real match.
+- **A paused Rewind composites at 10 fps, not 60** (`rw_set_render_fps`;
+  2.7% to 1.3% of a core, measured 2026-12-22). libobs refuses the change
+  while any output or encoder is live, and `obs_reset_video` replaces the
+  video output, so the encoder must be pointed at the new one. libobs' frame
+  counters restart at zero on each change.
 - mac-capture source settings: `type` (0 display / 2 application),
   `display_uuid` (ALWAYS required, even for app capture), `application`
   (bundle id). Verified against the vendored source in
@@ -129,7 +143,8 @@ rewind/
   live 2026-07-21, R.E.P.O.: helper `17468` 500×500 off-screen beat the
   layer-26 full-display game window `17481`; output was 1680×1050 of empty
   content). Fix: pick the display-covering window (`rw_rect_covers_a_display`)
-  per app, then largest area. A black clip whose dimensions match neither the
+  per app, then largest area. (Since 2026-12-22 the order is on-screen,
+  then area, then lowest id, which still rejects that helper.) A black clip whose dimensions match neither the
   display nor the intended window is the signature of this bug.
 
 **Windows packaging gotchas:**

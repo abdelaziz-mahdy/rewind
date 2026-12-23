@@ -351,7 +351,9 @@ REWIND_API int rewind_request_screen_permission(void);
  * capture_width is the width of the last frame the capture source received
  * for its CURRENT target: 0 while none has arrived (a dead or not yet
  * started target), -1 when there is no capture source (suspended, or before
- * init). Absent from stub builds.
+ * init). capture_luma is the average brightness (0-255) of what that source
+ * shows right now, -1 when it shows nothing: a target that stays at 0 is the
+ * wrong window. Both are absent from stub builds.
  * This is meant to be sampled unconditionally and often, and never fails
  * hard — any unavailable piece is reported as 0 or -1 (per field, see
  * above) rather than failing the call. Returns 0 on success, non-zero only

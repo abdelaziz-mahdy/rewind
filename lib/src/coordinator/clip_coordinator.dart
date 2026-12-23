@@ -155,13 +155,23 @@ class ClipCoordinator {
   /// (the user's explicit choice) falls out of the same check.
   String? _autoSwitchedTarget;
 
-  /// Consecutive aim ticks on which the bound fullscreen window had delivered
-  /// no frame, and the windows given up on because of it: those are captured
-  /// as their display (see [_tryAutoSwitch]). Window ids are never reused
-  /// within a login session, so the set needs no expiry.
+  /// Whether the bound fullscreen window has shown a picture yet, how many
+  /// aim ticks in a row it has not, and the windows given up on because of
+  /// it: those are captured as their display (see [_tryAutoSwitch]). Window
+  /// ids are never reused within a login session, so the set needs no expiry.
+  bool _pictureSeen = false;
   int _emptyChecks = 0;
-  final Set<int> _framelessWindows = {};
+  int _blackChecks = 0;
+  final Set<int> _deadWindows = {};
   static const _emptyChecksBeforeFallback = 3;
+
+  /// Far more patient than [_emptyChecksBeforeFallback]: a game may well
+  /// start on a black screen, while a window that sends nothing is dead.
+  static const _blackChecksBeforeFallback = 15;
+
+  /// A different window of the game being captured, seen on one tick and not
+  /// yet followed (see [_tryAutoSwitch]).
+  String? _unconfirmedTarget;
 
   /// How long [_indexClip] waits for a save-reported file to appear on disk
   /// before dropping it (the mux helper can lag the shim's path report
@@ -580,16 +590,28 @@ class ClipCoordinator {
     if (coversDisplay &&
         match.onScreen &&
         _autoSwitchedGameId == a.gameId &&
-        _autoSwitchedTarget == 'w:${match.windowId}') {
-      _emptyChecks = _captureIsEmpty(capture) ? _emptyChecks + 1 : 0;
-      if (_emptyChecks >= _emptyChecksBeforeFallback) {
-        talker.warning('No frames from the window of ${match.name}; '
+        _autoSwitchedTarget == 'w:${match.windowId}' &&
+        !_pictureSeen) {
+      switch (_pictureOf(capture)) {
+        case _Picture.none:
+          _emptyChecks++;
+        case _Picture.black:
+          _blackChecks++;
+        case _Picture.visible:
+          _pictureSeen = true;
+        case _Picture.unknown:
+          _emptyChecks = 0;
+          _blackChecks = 0;
+      }
+      if (_emptyChecks >= _emptyChecksBeforeFallback ||
+          _blackChecks >= _blackChecksBeforeFallback) {
+        talker.warning('No picture from the window of ${match.name}; '
             'capturing its display instead');
-        _framelessWindows.add(match.windowId);
+        _deadWindows.add(match.windowId);
       }
     }
     final viaDisplay = coversDisplay &&
-        (match.windowId == 0 || _framelessWindows.contains(match.windowId));
+        (match.windowId == 0 || _deadWindows.contains(match.windowId));
 
     // Nothing changed since the last bind — re-issuing the same target would
     // rebuild the SCK stream for nothing (and a target the user picked by
@@ -602,6 +624,7 @@ class ClipCoordinator {
             ? 'w:${match.windowId}'
             : 'a:${match.bundleId}';
     if (target == _autoSwitchedTarget && _autoSwitchedGameId == a.gameId) {
+      _unconfirmedTarget = null;
       return;
     }
 
@@ -617,8 +640,24 @@ class ClipCoordinator {
         !held.startsWith('a:')) {
       return;
     }
+
+    // Follow the game to another window only once two ticks agree on it.
+    // While the player switches back to League, its window counts as
+    // off-screen for a moment and only the black cover over it is visible;
+    // believing that single tick put 2 s of black in a clip (2026-12-22).
+    if (_autoSwitchedGameId == a.gameId &&
+        held != null &&
+        held.startsWith('w:') &&
+        target.startsWith('w:') &&
+        target != _unconfirmedTarget) {
+      _unconfirmedTarget = target;
+      return;
+    }
+    _unconfirmedTarget = null;
     _autoSwitchedTarget = target;
+    _pictureSeen = false;
     _emptyChecks = 0;
+    _blackChecks = 0;
 
     // Window capture is display-agnostic. SCK APP capture composites the
     // app's windows onto ONE anchor display (`display_uuid` is always
@@ -656,16 +695,22 @@ class ClipCoordinator {
     }
   }
 
-  /// Whether the capture source has not delivered a single frame since it was
-  /// last aimed. False when the shim can't say (no engine data, older shim),
-  /// so a missing answer never triggers the display fallback.
-  bool _captureIsEmpty(CaptureEngine capture) {
+  /// What the capture source has shown since it was last aimed.
+  /// [_Picture.unknown] when the shim can't say (no engine data, older
+  /// shim), so a missing answer never triggers the display fallback.
+  _Picture _pictureOf(CaptureEngine capture) {
     final json = capture.perfStatsJson();
-    if (json == null) return false;
+    if (json == null) return _Picture.unknown;
     try {
-      return (jsonDecode(json) as Map<String, dynamic>)['capture_width'] == 0;
+      final stats = jsonDecode(json) as Map<String, dynamic>;
+      if (stats['capture_width'] == 0) return _Picture.none;
+      return switch (stats['capture_luma']) {
+        0 => _Picture.black,
+        final num luma when luma > 0 => _Picture.visible,
+        _ => _Picture.unknown,
+      };
     } on FormatException {
-      return false;
+      return _Picture.unknown;
     }
   }
 
@@ -1335,3 +1380,6 @@ class ClipCoordinator {
     }
   }
 }
+
+/// See [ClipCoordinator._pictureOf].
+enum _Picture { unknown, none, black, visible }

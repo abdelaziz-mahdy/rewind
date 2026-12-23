@@ -2165,6 +2165,61 @@ void main() {
       expect(h.engine.captureWindowCalls, [4242, 4243]);
     });
 
+    test('a fullscreen window that stays black falls back to its display',
+        () async {
+      final h = buildHarness(interval: const Duration(milliseconds: 8));
+      h.engine.apps = const [clientApp, fullscreenGameApp];
+      h.engine.perfStatsJsonValue = '{"capture_width":1660,"capture_luma":0}';
+      h.source.running = true;
+      await h.registry.tickNow();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+
+      expect(h.engine.captureWindowCalls, [4242]);
+      expect(h.engine.captureDisplayCalls, ['display-1']);
+    });
+
+    test('a window that has shown a picture may go black without a fallback',
+        () async {
+      final h = buildHarness(interval: const Duration(milliseconds: 8));
+      h.engine.apps = const [clientApp, fullscreenGameApp];
+      h.engine.perfStatsJsonValue = '{"capture_width":1660,"capture_luma":40}';
+      h.source.running = true;
+      await h.registry.tickNow();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      h.engine.perfStatsJsonValue = '{"capture_width":1660,"capture_luma":0}';
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+
+      expect(h.engine.captureDisplayCalls, isEmpty);
+    });
+
+    test('another window seen for a single tick is not followed', () async {
+      final h = buildHarness(interval: const Duration(milliseconds: 400));
+      const cover = AppInfo(
+        bundleId: gameBundleId,
+        name: 'LeagueofLegends',
+        pid: 7002,
+        onScreen: true,
+        windowId: 9999,
+        displayUuid: 'display-1',
+      );
+      h.engine.apps = const [clientApp, fullscreenGameApp];
+      h.source.running = true;
+      await h.registry.tickNow();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.engine.captureWindowCalls, [4242]);
+
+      h.engine.apps = const [clientApp, cover];
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      h.engine.apps = const [clientApp, fullscreenGameApp];
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(h.engine.captureWindowCalls, [4242]);
+
+      h.engine.apps = const [clientApp, cover];
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(h.engine.captureWindowCalls, [4242, 9999],
+          reason: 'a window that stays is the game having moved');
+    });
+
     test(
         'a suspended or unknown capture source never triggers the display '
         'fallback', () async {

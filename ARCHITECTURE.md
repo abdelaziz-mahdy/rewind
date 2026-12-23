@@ -414,6 +414,13 @@ parser learns new lines): quit Rewind, then
 `dart run tools/warframe_reparse.dart <recordings folder>/.warframe [accountId]`
 (`rebuildWarframeHistory` in `lib/src/events/warframe/warframe_reparse.dart`).
 
+**Reading it back:** `readWarframeHistory`
+(`lib/src/events/warframe/warframe_history_reader.dart`) loads the history
+files for the "Mission history" page and skips a damaged one.
+`guessWarframeAccountId` finds the player's own account id: the only id
+present in every relic mission. With several candidates left it says
+nothing, and Settings only offers the id, never fills it in.
+
 **History schema, version 1** (`WarframeSession.toJson`). Times are ISO-8601
 UTC; any field can be `null` when the log didn't say.
 
@@ -494,6 +501,7 @@ Recording continuously and auto-clipping generates a lot of video, so storage ma
   - a **time window** (e.g. "keep the last 14 days"), and/or
   - **per-event caps** (e.g. "keep at most 50 simple-kill clips").
 - When a policy is exceeded, the manager prunes the **oldest, unprotected** clips first until back within budget.
+- **A manual delete can be undone while its toast is up.** `ClipLibrary.beginDelete` hides the clip and marks it `"deleting": true` in `clips.json`; `undoDelete` puts it back, `finishDelete` removes the file. If the app quits in between, the next `load` finishes the delete.
 - **Protected/pinned clips are never auto-deleted** — the user can pin a highlight and trust it stays. Manual deletion is always allowed.
 - Pruning runs after each new clip is saved and on a periodic sweep; it is idempotent and safe to run often.
 

@@ -14,7 +14,8 @@ enum AudioMode {
   off,
 
   /// Only the captured game/app's audio (excludes Discord, music, etc.).
-  /// Needs an app/window capture source; falls back to silence without one.
+  /// Follows whatever window is captured. Silent for games that have no app
+  /// of their own to record: CrossOver/Wine games, and display capture.
   app,
 
   /// All desktop audio — every app's sound.

@@ -18,8 +18,17 @@ All notable changes to Rewind are documented here. Format based on
   and shows "Get Rewind <version>" in the sidebar, which opens the download
   page. It sends nothing about you and never installs anything by itself.
   Turn it off in Settings → About.
+- **Undo for deleted clips.** Deleting no longer asks first: the clip goes at
+  once, and "Undo" stays on screen for a few seconds.
+- **Mission history for Warframe.** A page with every mission, your relic
+  rewards and your trades, opened from Warframe's game page.
+- **Rewind finds your Warframe account id.** Once your relic missions make it
+  clear which player is you, Settings offers the id with one button. It is
+  never filled in without you.
 
 ### Changed
+- **Less work while paused.** With no game running, Rewind draws its unused
+  canvas 10 times a second instead of 60, which halves its CPU use.
 - **Clips show only your game on macOS.** Fullscreen games used to be
   recorded as the whole screen, so a notification or your desktop after an
   alt-tab ended up in the clip. Rewind now records the game's own window,
@@ -43,6 +52,9 @@ All notable changes to Rewind are documented here. Format based on
 - **Windowed games no longer record black on macOS.** A game opened after
   Rewind was invisible to the capture engine, which read the list of open
   windows only once, at launch.
+- **"Game only" sound records the game again.** It recorded silence whenever
+  Rewind followed a game by itself. Games under CrossOver still have no
+  sound of their own to single out, so use "All apps" for those.
 - **Windowed games are no longer stretched.** A window with a different shape
   than your screen now gets black bars.
 - **A game you removed stays removed** when a later version adds built-in

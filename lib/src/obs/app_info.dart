@@ -44,12 +44,8 @@ class AppInfo {
   /// (>=90% of the display's area) — the signature of a fullscreen-exclusive
   /// game — or empty when it covers none.
   ///
-  /// A fullscreen game's window IS the display's content, and capturing the
-  /// display is the only route that actually works for it: SCK app capture
-  /// composites onto one anchor display and records black for a fullscreen
-  /// game (2026-07-19), and SCK WINDOW capture of native League's fullscreen
-  /// window records black too — verified live 2026-07-24 mid-match, where
-  /// display capture in the same seconds recorded real frames.
+  /// The game is still captured as its window; this display is the fallback
+  /// for a window that never shows a picture (see `ClipCoordinator`).
   final String displayUuid;
 
   const AppInfo({

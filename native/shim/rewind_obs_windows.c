@@ -412,6 +412,29 @@ int rw_plat_list_capturable_apps_json(char *json_out, int json_cap) {
     return 0;
 }
 
+/* The live "title:class:exe" token of the captured window, or "" when no
+ * window is captured or it has closed. */
+static void captured_window_token(char *out, size_t cap) {
+    out[0] = '\0';
+    if (g_window_id == 0) return;
+    HWND hwnd = (HWND)(uintptr_t)g_window_id;
+    if (IsWindow(hwnd)) {
+        wchar_t wtitle[512] = {0};
+        int tlen = GetWindowTextW(hwnd, wtitle, 512);
+        char title[1024] = "";
+        if (tlen > 0) WideCharToMultiByte(CP_UTF8, 0, wtitle, tlen, title, (int)sizeof(title) - 1, NULL, NULL);
+        wchar_t wclass[256] = {0};
+        char win_class[512] = "";
+        if (GetClassNameW(hwnd, wclass, 256))
+            WideCharToMultiByte(CP_UTF8, 0, wclass, -1, win_class, (int)sizeof(win_class) - 1, NULL, NULL);
+        char exe[260] = "";
+        get_window_exe(hwnd, exe, sizeof(exe));
+        build_window_token(title, win_class, exe, out, cap);
+    } else {
+        blog(LOG_WARNING, "rewind: capture window no longer exists; falling back");
+    }
+}
+
 /* (Re)builds the channel-1 audio source to match g_audio_mode:
  *   OFF -> no source.
  *   ALL -> every app's desktop audio.
@@ -442,14 +465,17 @@ void rw_plat_rebuild_system_audio(void) {
     obs_data_t *s = obs_data_create();
     const char *source_id;
     if (g_audio_mode == AUDIO_MODE_APP) {
-        if (!g_app_bundle_id[0]) {
-            blog(LOG_WARNING, "rewind: app audio selected but no app capture "
-                              "source is set; capturing no audio");
+        char token[RW_WIN_TOKEN_CAP];
+        captured_window_token(token, sizeof(token));
+        if (!token[0]) snprintf(token, sizeof(token), "%s", g_app_bundle_id);
+        if (!token[0]) {
+            blog(LOG_WARNING, "rewind: game-only audio selected but no app is "
+                              "captured; capturing no audio");
             obs_data_release(s);
             return;
         }
         source_id = "wasapi_process_output_capture";
-        obs_data_set_string(s, "window", g_app_bundle_id);
+        obs_data_set_string(s, "window", token);
         obs_data_set_int(s, "priority", 2 /* WINDOW_PRIORITY_EXE */);
     } else {
         source_id = "wasapi_output_capture";
@@ -490,25 +516,8 @@ static void rebuild_video_capture(void) {
      * long as the window is still open (the expected case: this is called
      * immediately after a fresh pick, or the window just didn't close),
      * GetWindowText/GetClassName/get_window_exe on it are still valid. */
-    char window_token[RW_WIN_TOKEN_CAP] = "";
-    if (g_window_id != 0) {
-        HWND hwnd = (HWND)(uintptr_t)g_window_id;
-        if (IsWindow(hwnd)) {
-            wchar_t wtitle[512] = {0};
-            int tlen = GetWindowTextW(hwnd, wtitle, 512);
-            char title[1024] = "";
-            if (tlen > 0) WideCharToMultiByte(CP_UTF8, 0, wtitle, tlen, title, (int)sizeof(title) - 1, NULL, NULL);
-            wchar_t wclass[256] = {0};
-            char win_class[512] = "";
-            if (GetClassNameW(hwnd, wclass, 256))
-                WideCharToMultiByte(CP_UTF8, 0, wclass, -1, win_class, (int)sizeof(win_class) - 1, NULL, NULL);
-            char exe[260] = "";
-            get_window_exe(hwnd, exe, sizeof(exe));
-            build_window_token(title, win_class, exe, window_token, sizeof(window_token));
-        } else {
-            blog(LOG_WARNING, "rewind: capture window no longer exists; falling back");
-        }
-    }
+    char window_token[RW_WIN_TOKEN_CAP];
+    captured_window_token(window_token, sizeof(window_token));
     const char *effective_window = window_token[0] ? window_token : g_app_bundle_id;
 
     if (want_kind == WIN_CAPTURE_WINDOW && !effective_window[0]) {

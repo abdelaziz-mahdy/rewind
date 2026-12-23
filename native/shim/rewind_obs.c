@@ -241,6 +241,9 @@ int g_mic_enabled = 0; /* preference; applied at init if set early */
  * indicator — which reads, correctly, as the app listening while idle. */
 static int g_capture_suspended = 0;
 
+/* The composite rate chosen at init, restored on resume (see rw_set_render_fps). */
+static uint32_t g_running_fps = 60;
+
 /* Set by rewind_set_mic_hold: keeps the mic alive while suspended, for the
  * Settings mic test, which is the one feature that needs live input with
  * nothing being recorded. */
@@ -984,6 +987,7 @@ int rewind_obs_init(const char *out_dir, int seconds) {
     blog(LOG_INFO, "rewind: capture %ux%u @%dfps (canvas == output, source %ux%u)",
          out_w, out_h, fps, width, height);
     if (obs_reset_video(&ovi) != OBS_VIDEO_SUCCESS) { set_error("obs_reset_video failed"); goto cleanup; }
+    g_running_fps = ovi.fps_num;
 
     struct obs_audio_info oai = { .samples_per_sec = 48000, .speakers = SPEAKERS_STEREO };
     if (!obs_reset_audio(&oai)) { set_error("obs_reset_audio failed"); goto cleanup; }
@@ -1143,6 +1147,30 @@ int rewind_stop_buffer(void) {
     return 0;
 }
 
+/* libobs composites the canvas at full rate whether or not anything is
+ * captured, which cost 2-5% CPU around the clock in a paused Rewind. 10 and
+ * not 1: changing the rate joins the render thread, which can be asleep for
+ * one whole frame. */
+#define RW_PAUSED_FPS 10
+
+/* Changes how often libobs composites. libobs refuses while an output or
+ * encoder is live, and one that was just stopped winds down on its own
+ * thread, so this waits briefly for it; giving up only means the old rate
+ * stays. */
+static void rw_set_render_fps(uint32_t fps) {
+    struct obs_video_info ovi;
+    if (!obs_get_video_info(&ovi) || ovi.fps_num == fps) return;
+    for (int i = 0; i < 60 && obs_video_active(); i++) os_sleep_ms(5);
+    ovi.fps_num = fps;
+    int rc = obs_reset_video(&ovi);
+    if (rc != OBS_VIDEO_SUCCESS) {
+        blog(LOG_WARNING, "rewind: could not change the render rate to %u fps (%d)", fps, rc);
+        return;
+    }
+    /* The reset replaced the video output the encoder was reading from. */
+    if (g_venc) obs_encoder_set_video(g_venc, obs_get_video());
+}
+
 /* Idempotent by construction: after a successful rewind_obs_init(), g_capture
  * is always non-NULL until either this function or rewind_obs_shutdown()
  * clears it (rw_plat_init_capture_source() fails init outright otherwise —
@@ -1178,6 +1206,7 @@ int rewind_capture_suspend(void) {
     obs_source_release(g_capture);
     g_capture = NULL;
     rw_plat_reset_capture_state();
+    rw_set_render_fps(RW_PAUSED_FPS);
     set_error("");
     return 0;
 }
@@ -1197,6 +1226,7 @@ int rewind_capture_resume(void) {
     rw_plat_rebuild_system_audio();
     rw_apply_game_volume();
     if (!g_initialized || g_capture) { set_error(""); return 0; }
+    rw_set_render_fps(g_running_fps);
     return rw_plat_init_capture_source();
 }
 
@@ -1581,6 +1611,14 @@ int rewind_list_capturable_apps(char *json_out, int json_cap) {
     return rw_plat_list_capturable_apps_json(json_out, json_cap);
 }
 
+/* "Game only" sound follows whatever is captured now. Not while suspended: a
+ * paused Rewind must hold no audio stream, and resuming builds one anyway. */
+static void rw_retarget_app_audio(void) {
+    if (!g_initialized || g_capture_suspended || g_audio_mode != AUDIO_MODE_APP) return;
+    rw_plat_rebuild_system_audio();
+    rw_apply_game_volume();
+}
+
 int rewind_set_capture_app(const char *bundle_id) {
     /* Windows stores the opaque "title:class:exe" window token here instead
      * of a bundle id (Windows has none); still just an opaque round-tripped
@@ -1596,10 +1634,7 @@ int rewind_set_capture_app(const char *bundle_id) {
 
     /* App-audio mode targets the captured app — follow the new app (or fall
      * back to silence if this cleared it). */
-    if (g_initialized && g_audio_mode == AUDIO_MODE_APP) {
-        rw_plat_rebuild_system_audio();
-        rw_apply_game_volume();
-    }
+    rw_retarget_app_audio();
     set_error("");
     return 0;
 }
@@ -1608,6 +1643,7 @@ int rewind_set_capture_window(uint32_t window_id) {
     g_window_id = window_id;
     rw_plat_on_capture_window_changed();
     rw_fit_capture();
+    rw_retarget_app_audio();
     set_error("");
     return 0;
 }
@@ -1618,6 +1654,50 @@ int rewind_preflight_screen_permission(void) {
 
 int rewind_request_screen_permission(void) {
     return rw_plat_request_screen_permission();
+}
+
+/* Average brightness (0-255) of what the capture source shows right now, or
+ * -1 when there is nothing to look at. Draws the source once into a 32x18
+ * texture and reads it back. */
+static int rw_capture_luma(void) {
+    enum { W = 32, H = 18 };
+    uint32_t sw = g_capture ? obs_source_get_width(g_capture) : 0;
+    uint32_t sh = g_capture ? obs_source_get_height(g_capture) : 0;
+    if (!sw || !sh) return -1;
+
+    int luma = -1;
+    obs_enter_graphics();
+    gs_texrender_t *target = gs_texrender_create(GS_BGRA, GS_ZS_NONE);
+    gs_stagesurf_t *stage = gs_stagesurface_create(W, H, GS_BGRA);
+    if (target && stage && gs_texrender_begin(target, W, H)) {
+        struct vec4 black;
+        vec4_zero(&black);
+        gs_clear(GS_CLEAR_COLOR, &black, 0.0f, 0);
+        gs_ortho(0.0f, (float)sw, 0.0f, (float)sh, -100.0f, 100.0f);
+        gs_blend_state_push();
+        gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
+        obs_source_video_render(g_capture);
+        gs_blend_state_pop();
+        gs_texrender_end(target);
+
+        uint8_t *px;
+        uint32_t stride;
+        gs_stage_texture(stage, gs_texrender_get_texture(target));
+        if (gs_stagesurface_map(stage, &px, &stride)) {
+            uint32_t sum = 0;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) {
+                    const uint8_t *p = px + (size_t)y * stride + (size_t)x * 4;
+                    sum += (p[0] + 2u * p[1] + p[2]) / 4u;
+                }
+            luma = (int)(sum / (W * H));
+            gs_stagesurface_unmap(stage);
+        }
+    }
+    gs_stagesurface_destroy(stage);
+    gs_texrender_destroy(target);
+    obs_leave_graphics();
+    return luma;
 }
 
 int rewind_perf_stats_json(char *json_out, int json_cap) {
@@ -1666,9 +1746,9 @@ int rewind_perf_stats_json(char *json_out, int json_cap) {
         "\"obs_total_frames\":%u,\"obs_lagged_frames\":%u,"
         "\"vo_total_frames\":%u,\"vo_skipped_frames\":%u,"
         "\"obs_render_avg_ms\":%.2f,\"gpu_util_pct\":%d,\"thermal_state\":%d,"
-        "\"capture_width\":%d}",
+        "\"capture_width\":%d,\"capture_luma\":%d}",
         cpu_user_s, cpu_sys_s, rss_bytes, obs_total, obs_lagged, vo_total, vo_skipped,
-        obs_render_avg_ms, gpu_util_pct, thermal_state, capture_width);
+        obs_render_avg_ms, gpu_util_pct, thermal_state, capture_width, rw_capture_luma());
     if (n < 0 || n >= json_cap) { set_error("perf stats truncated"); return 1; }
     set_error("");
     return 0;
