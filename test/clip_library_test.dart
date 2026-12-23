@@ -128,6 +128,56 @@ void main() {
     expect((await ClipLibrary.load(tmp)).all, isEmpty);
   });
 
+  group('a delete that can be undone', () {
+    late File file;
+    late ClipLibrary lib;
+    late Clip clip;
+    final deleted = <Clip>[];
+
+    setUp(() async {
+      deleted.clear();
+      file = await _mp4(tmp, 'a.mp4');
+      clip = Clip(
+          path: file.path,
+          gameId: 'league_of_legends',
+          event: GameEventKind.pentaKill,
+          createdAt: DateTime(2026, 7, 1),
+          sizeBytes: 8);
+      lib = ClipLibrary(clipsDir: tmp, onClipDeleted: deleted.add)..add(clip);
+      await lib.beginDelete(clip);
+    });
+
+    test('hides the clip and keeps its file', () {
+      expect(lib.all, isEmpty);
+      expect(file.existsSync(), isTrue);
+      expect(deleted, isEmpty);
+    });
+
+    test('undo brings back the very same clip, for good', () async {
+      await lib.undoDelete(clip);
+      expect(lib.all.single, same(clip));
+      await lib.finishDelete(clip);
+      expect(file.existsSync(), isTrue);
+      final loaded = await ClipLibrary.load(tmp);
+      expect(loaded.all.single.event, GameEventKind.pentaKill);
+    });
+
+    test('finishing removes the file', () async {
+      await lib.finishDelete(clip);
+      expect(file.existsSync(), isFalse);
+      expect(deleted, [clip]);
+      expect((await ClipLibrary.load(tmp)).all, isEmpty);
+    });
+
+    test('quitting before the end still deletes it at the next launch',
+        () async {
+      final loaded = await ClipLibrary.load(tmp, onClipDeleted: deleted.add);
+      expect(loaded.all, isEmpty);
+      expect(file.existsSync(), isFalse);
+      expect(deleted, hasLength(1));
+    });
+  });
+
   test('deleteClip invokes onClipDeleted with the deleted clip', () async {
     final f = await _mp4(tmp, 'a.mp4');
     Clip? notified;

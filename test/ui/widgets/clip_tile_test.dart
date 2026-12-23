@@ -25,6 +25,21 @@ class _RecordingObserver extends NavigatorObserver {
   }
 }
 
+/// Keeps the undoable-delete calls and touches no file: real IO never
+/// completes inside `testWidgets`.
+class _DeleteSpy extends ClipLibrary {
+  final List<String> calls = [];
+
+  _DeleteSpy({required super.clipsDir});
+
+  @override
+  Future<void> beginDelete(Clip clip) async => calls.add('begin');
+  @override
+  Future<void> undoDelete(Clip clip) async => calls.add('undo');
+  @override
+  Future<void> finishDelete(Clip clip) async => calls.add('finish');
+}
+
 void main() {
   late Directory tmp;
   late ClipLibrary library;
@@ -88,6 +103,40 @@ void main() {
     );
     expect(find.text('Keep'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
+  });
+
+  group('deleting', () {
+    Future<_DeleteSpy> delete(WidgetTester t) async {
+      final spy = _DeleteSpy(clipsDir: tmp);
+      await t.pumpWidget(app(ClipTile(clip: clip, library: spy)));
+      await t.tap(find.byWidgetPredicate((w) => w is PopupMenuButton));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      return spy;
+    }
+
+    testWidgets('happens at once, with Undo instead of a question', (t) async {
+      final spy = await delete(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Clip deleted'), findsOneWidget);
+      expect(spy.calls, ['begin']);
+
+      await t.tap(find.text('Undo'));
+      await t.pump();
+      expect(spy.calls, ['begin', 'undo']);
+      await t.pumpAndSettle();
+    });
+
+    testWidgets('is final once the message leaves by itself', (t) async {
+      final spy = await delete(t);
+      await t.pump(const Duration(seconds: 7));
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+      expect(find.text('Undo'), findsNothing);
+      expect(spy.calls, ['begin', 'finish']);
+    });
   });
 
   testWidgets(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -470,30 +471,39 @@ class _ClipTileState extends State<ClipTile> {
         setState(() {});
         await widget.library.save();
       case _ClipAction.delete:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Delete clip?'),
-            content: const Text('This permanently deletes the clip file.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              // Destructive action reads as destructive — identical plain
-              // buttons invited misclicks on a permanent file delete.
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Delete'),
-              ),
-            ],
+        // The tile is gone from the tree by the time Undo is pressed, so
+        // everything it needs is read first.
+        final library = widget.library;
+        final clip = widget.clip;
+        final messenger = ScaffoldMessenger.of(context);
+        final tokens = context.rewindTokens;
+        final body = Theme.of(context).textTheme.body;
+        unawaited(library.beginDelete(clip));
+        // One Undo at a time: deleting another clip settles the previous one.
+        messenger.hideCurrentSnackBar();
+        final toast = messenger.showSnackBar(SnackBar(
+          key: const ValueKey('clipDeletedToast'),
+          behavior: SnackBarBehavior.floating,
+          width: 340,
+          duration: const Duration(seconds: 6),
+          // A toast with a button otherwise stays until it is pressed.
+          persist: false,
+          backgroundColor: tokens.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.radiusCard),
+            side: BorderSide(color: tokens.hairline),
           ),
-        );
-        if (confirmed == true) await widget.library.deleteClip(widget.clip);
+          content: Text('Clip deleted', style: body),
+          action: SnackBarAction(
+            label: 'Undo',
+            textColor: tokens.interactive,
+            onPressed: () => library.undoDelete(clip),
+          ),
+        ));
+        // Tied to the toast, not to a timer of its own, so Undo works for
+        // exactly as long as it is on screen.
+        await toast.closed;
+        await library.finishDelete(clip);
     }
   }
 
